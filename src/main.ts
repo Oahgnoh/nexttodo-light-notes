@@ -333,6 +333,63 @@ async function removeNote(note: Note, discard: boolean) {
   finally { byId('app').inert = false; busy = false }
 }
 
+// nt.ui.choose only accepts plain labels, so it cannot mark the destructive item.
+async function chooseAction(choices: { value: string; label: string }[], at: HTMLElement) {
+  const popup = document.createElement('dialog')
+  popup.className = 'note-actions'
+  popup.setAttribute('aria-label', byId('more').title)
+  const menu = document.createElement('div')
+  menu.setAttribute('role', 'menu')
+  const buttons = choices.map(({ value, label }) => {
+    const button = document.createElement('button')
+    button.type = 'button'
+    button.value = value
+    button.textContent = label
+    button.setAttribute('role', 'menuitem')
+    return button
+  })
+  menu.append(...buttons)
+  popup.append(menu)
+  // Releasing the long press that opened the menu can click its new backdrop.
+  let pressed: EventTarget | null = null
+  popup.onpointerdown = e => { pressed = e.target }
+  popup.onclick = e => {
+    if (e.detail && pressed !== e.target) return
+    if (e.target === popup) popup.close()
+    else if (e.target instanceof HTMLButtonElement) popup.close(e.target.value)
+  }
+  popup.onkeydown = e => {
+    const i = buttons.indexOf(document.activeElement as HTMLButtonElement)
+    const last = buttons.length - 1
+    const next = e.key === 'ArrowDown' ? (i + 1) % buttons.length : e.key === 'ArrowUp' ? (i + last) % buttons.length
+      : e.key === 'Home' ? 0 : e.key === 'End' ? last : -1
+    if (next < 0) return
+    e.preventDefault()
+    buttons[next].focus()
+  }
+  const position = () => {
+    const r = at.getBoundingClientRect()
+    const { offsetWidth: width, offsetHeight: height } = popup
+    const x = at === byId('more') ? r.right - width : r.left
+    const y = r.bottom + 4 + height <= innerHeight - 8 ? r.bottom + 4 : r.top - height - 4
+    popup.style.left = `${Math.max(8, Math.min(x, innerWidth - width - 8))}px`
+    popup.style.top = `${Math.max(8, Math.min(y, innerHeight - height - 8))}px`
+  }
+  const off = nt.ui.onBack(() => popup.close())
+  document.body.append(popup)
+  try {
+    popup.showModal()
+    position()
+    window.addEventListener('resize', position)
+    await new Promise<void>(resolve => { popup.onclose = () => resolve() })
+    return popup.returnValue
+  } finally {
+    window.removeEventListener('resize', position)
+    popup.remove()
+    off()
+  }
+}
+
 async function actions(id: string, at: HTMLElement) {
   const target = book.get(id)
   if (!target || menuOpen || busy) return
@@ -344,7 +401,7 @@ async function actions(id: string, at: HTMLElement) {
   menuOpen = true
   at.toggleAttribute('data-menu', true)
   try {
-    const action = await nt.ui.choose(choices, { at })
+    const action = await chooseAction(choices, at)
     const note = book.get(id)
     if (!action || !note) return
     if (action === 'copy') {
@@ -431,7 +488,7 @@ document.addEventListener('pointerdown', e => {
 document.addEventListener('click', e => {
   const fromField = pressedInField
   pressedInField = false
-  if (!editing || fromField || !(e.target instanceof Element)) return
+  if (!editing || menuOpen || fromField || !(e.target instanceof Element)) return
   if (e.target.closest('#editor, #title, #star, #more, #problem, #add, nt-row')) return
   void finishEditing()
 }, true)

@@ -33,6 +33,23 @@ nt-row {
   transition: background-color .16s ease, color .16s ease;
 }
 nt-row[data-menu] { background-color: var(--nt-surface-high); }
+.note-actions {
+  position: fixed; inset: auto; margin: 0; padding: 6px; border: 0; border-radius: 14px;
+  min-width: min(200px, 100vw - 16px); max-width: calc(100vw - 16px); max-height: calc(100vh - 16px);
+  background: var(--nt-surface-high); color: var(--nt-text);
+  box-shadow: 0 0 0 .5px var(--nt-outline-variant), 0 4px 16px var(--nt-press);
+}
+.note-actions::backdrop { background: transparent; }
+.note-actions button {
+  display: block; width: 100%; min-height: 44px; padding: 10px 12px; border-radius: 10px;
+  background: transparent; color: inherit; text-align: start; font: inherit; font-size: 15px; white-space: normal;
+}
+.note-actions button[value="delete"] { color: var(--nt-error); }
+.note-actions button:is(:active, :focus-visible) { background: var(--nt-press); outline-offset: -2px; }
+@media (hover: hover) { .note-actions button:hover { background: var(--nt-press); } }
+@media (pointer: fine) {
+  .note-actions button { min-height: 32px; padding: 6px 10px; border-radius: 8px; font-size: 14px; }
+}
 nt-row[aria-current] { background-color: var(--nt-selection); color: var(--nt-on-selection); }
 nt-row[aria-current]::before {
   content: ''; position: absolute; inset-inline-start: 5px; top: calc(50% - 12px);
