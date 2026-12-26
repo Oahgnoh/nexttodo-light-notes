@@ -201,7 +201,7 @@ function beginEditing(field: HTMLElement) {
   field.focus({ preventScroll: true })
 }
 
-async function finishEditing(fromDone = false) {
+async function finishEditing(fromDone?: 'pointer' | 'keyboard') {
   const id = book.current?.id
   const focused = document.activeElement
   if (!editing || !id || busy || !(await flush())) return
@@ -210,7 +210,14 @@ async function finishEditing(fromDone = false) {
   editing = false
   showNote()
   const body = preview.hidden ? noText : preview
-  if (restoreFocus) body.focus({ preventScroll: true })
+  if (restoreFocus) {
+    body.focus({ preventScroll: true })
+    // Text inputs can pass their focus ring on to the entire note after a tap.
+    if (fromDone === 'pointer' && document.activeElement === body) {
+      body.setAttribute('data-pointer-focus', '')
+      body.addEventListener('blur', () => body.removeAttribute('data-pointer-focus'), { once: true })
+    }
+  }
   if (!reduced.matches) body.animate?.([{ opacity: .82 }, { opacity: 1 }], { duration: 140, easing: 'ease-out' })
 }
 
@@ -383,7 +390,10 @@ title.onkeydown = e => {
   if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); editor.focus() }
 }
 editor.oninput = () => change({ body: editor.value })
-editor.addEventListener('done', () => void finishEditing(true))
+// The native editor emits Done during click, without forwarding the input type.
+let pointerDone = false
+editor.addEventListener('click', e => { pointerDone = e.detail > 0 }, true)
+editor.addEventListener('done', () => void finishEditing(pointerDone ? 'pointer' : 'keyboard'))
 // Tab away: save without closing. Done and outside clicks also end the edit.
 for (const field of [title, editor]) field.addEventListener('blur', e => {
   if (e.relatedTarget && e.relatedTarget !== title && e.relatedTarget !== editor) saveOnLeave()
