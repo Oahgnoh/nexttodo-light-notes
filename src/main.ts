@@ -1,4 +1,4 @@
-import { Notebook, ordered, noteSummary, listDateKind, type Note } from './notes'
+import { Notebook, ordered, noteSummary, noteMarkdown, listDateKind, capacityLevel, STORAGE_LIMIT, exportEntries, mergedExport, zipEntries, type CapacityLevel, type Note } from './notes'
 import { noteGestures } from './gestures'
 
 const book = new Notebook(nt.storage)
@@ -15,6 +15,13 @@ const saveStatus = byId('status')
 const noText = byId('noText')
 const results = byId('results')
 const star = byId('star')
+const libraryMore = byId('libraryMore')
+const capacityInfo = byId('capacityInfo')
+const undo = byId('undo')
+const exportReady = byId<HTMLDialogElement>('exportReady')
+const backupFallback = byId<HTMLTextAreaElement>('backupFallback')
+const zipButton = byId<HTMLButtonElement>('saveZip')
+const copyButton = byId<HTMLButtonElement>('copyBackup')
 const wide = matchMedia('(min-width: 720px)')
 const reduced = matchMedia('(prefers-reduced-motion: reduce)')
 const tr = (zh: string, en: string) => nt.context.language === 'zh' ? zh : en
@@ -34,6 +41,7 @@ let offBack: (() => void) | undefined
 let listScroll = 0
 let menuOpen = false
 let smallDate: Intl.DateTimeFormat, clock: Intl.DateTimeFormat, fullDate: Intl.DateTimeFormat
+let capacityNotice: CapacityLevel = 'ok'
 
 function setText(el: Element, text: string) {
   if (el.textContent !== text) el.textContent = text
@@ -64,6 +72,9 @@ function translate() {
   }
   for (const [id, value] of Object.entries(strings)) setText(byId(id), value)
   label(byId('more'), tr('更多操作', 'More actions'))
+  label(byId('add'), strings.new)
+  label(libraryMore, tr('笔记库操作', 'Library actions'))
+  label(byId('emptyMore'), libraryMore.title)
   query.placeholder = tr('搜索笔记', 'Search notes')
   query.setAttribute('aria-label', query.placeholder)
   title.placeholder = tr('标题（可选）', 'Title (optional)')
@@ -72,6 +83,155 @@ function translate() {
   editor.setAttribute('aria-label', tr('正文', 'Note text'))
   heading.setAttribute('aria-description', tr('按回车编辑标题', 'Press Enter to edit the title'))
   preview.setAttribute('aria-label', tr('正文，按回车编辑', 'Note text, press Enter to edit'))
+  setText(zipButton, tr('保存 ZIP', 'Save ZIP'))
+  setText(copyButton, tr('复制合并 Markdown', 'Copy merged Markdown'))
+  setText(byId('exportClose'), tr('关闭', 'Close'))
+  setText(byId('capacityClose'), tr('关闭', 'Close'))
+  if (!capacityInfo.hidden) updateCapacityInfo()
+}
+
+const formatBytes = (bytes: number) => `${bytes.toLocaleString()} / ${STORAGE_LIMIT.toLocaleString()} B`
+function updateCapacityInfo() {
+  const bytes = book.estimateBytes()
+  const level = capacityLevel(bytes)
+  const warning = level === 'critical' ? tr('接近上限，请尽快备份。', 'Almost full. Back up soon. ') : ''
+  setText(byId('capacityText'), `${warning}${tr('已保存数据估算占用', 'Estimated saved data')}: ${formatBytes(bytes)} (${Math.floor(bytes / STORAGE_LIMIT * 100)}%)`)
+  capacityInfo.dataset.level = level
+  return level
+}
+
+function announceCapacity() {
+  const level = updateCapacityInfo()
+  const previous = capacityNotice
+  capacityNotice = level
+  if (level === previous) return
+  if (level === 'critical') capacityInfo.hidden = false
+  else if (previous === 'critical') capacityInfo.hidden = true
+  else if (level === 'warning') void nt.ui.toast(tr('存储空间已使用至少 80%（估算）。', 'Storage is at least 80% full (estimate).'))
+}
+
+// Each action owns its ID and timer. A failed or slow restore must outlive the timeout.
+function showUndo(note: Note) {
+  const item = document.createElement('div')
+  item.className = 'undo-item'
+  item.dataset.id = note.id
+  const message = document.createElement('span')
+  const button = document.createElement('button')
+  const name = nameOf(note)
+  message.textContent = `${tr('已删除笔记', 'Note deleted')} · ${name}`
+  button.textContent = tr('撤销', 'Undo')
+  label(button, tr(`撤销删除：${name}`, `Undo deletion: ${name}`))
+  item.append(message, button)
+  undo.prepend(item)
+  undo.hidden = false
+  undo.scrollTop = 0
+  const close = () => {
+    item.remove()
+    undo.hidden = !undo.childElementCount
+  }
+  const timer = window.setTimeout(close, 5000)
+  button.onclick = async () => {
+    if (!item.isConnected || button.disabled || busy || menuOpen) return
+    clearTimeout(timer)
+    button.disabled = true
+    try {
+      await book.restore(note)
+    } catch (e) {
+      message.textContent = e instanceof Error && e.message === 'restore_conflict'
+        ? tr('同步冲突，未覆盖已有笔记。请复制下方内容。', 'Sync conflict. Copy the text below to keep it.')
+        : tr('恢复失败，请重试或复制下方内容。', 'Restore failed. Retry or copy the text below.')
+      button.disabled = false
+      button.textContent = tr('重试', 'Retry')
+      if (item.classList.contains('failed')) return
+      item.classList.add('failed')
+      const text = document.createElement('textarea')
+      text.readOnly = true
+      text.value = noteMarkdown(note)
+      text.setAttribute('aria-label', name)
+      const copy = document.createElement('button')
+      copy.textContent = tr('复制内容', 'Copy content')
+      copy.onclick = async () => {
+        if (await copyText(text.value)) copy.textContent = tr('已复制', 'Copied')
+        else { text.focus(); text.select(); message.textContent = manualCopy() }
+      }
+      const dismiss = document.createElement('button')
+      dismiss.textContent = tr('关闭', 'Close')
+      dismiss.onclick = close
+      item.append(copy, dismiss, text)
+      return
+    }
+    close()
+    render()
+    announceCapacity()
+  }
+}
+
+const manualCopy = () => tr('无法自动复制，请从文本框中手动复制。', 'Automatic copy unavailable. Copy the text manually.')
+async function copyText(text: string) {
+  if (text.length > 200000 || (text.length > 100000 && [...text].length > 100000)) return false
+  try { await nt.device.copy(text); return true } catch { return false }
+}
+
+function showBackup(backup: { blob: Blob; merged: string; count: number } | string, instruction = manualCopy()) {
+  const message = byId('exportText')
+  const showText = (value: string) => {
+    setText(message, instruction)
+    backupFallback.value = value
+    backupFallback.hidden = false
+    backupFallback.focus()
+    backupFallback.select()
+  }
+  const off = nt.ui.onBack(() => exportReady.close())
+  exportReady.onclose = () => {
+    off()
+    exportReady.onclose = null
+    backupFallback.value = ''
+    backupFallback.hidden = true
+    zipButton.onclick = copyButton.onclick = null
+  }
+  const cleanup = exportReady.onclose
+  const canSave = typeof nt.files?.save === 'function'
+  zipButton.hidden = typeof backup === 'string' || !canSave
+  copyButton.hidden = typeof backup === 'string'
+  zipButton.disabled = copyButton.disabled = false
+  exportReady.showModal()
+  if (typeof backup === 'string') return showText(backup)
+  setText(message, tr(`已准备 ${backup.count} 篇笔记。`, `${backup.count} notes ready. `) + (canSave
+    ? tr('请选择保存或复制。', 'Choose save or copy.') : tr('此设备请复制合并 Markdown。', 'Copy merged Markdown on this device.')))
+  zipButton.onclick = async () => {
+    if (zipButton.disabled) return
+    zipButton.disabled = true
+    try {
+      // The host needs a fresh user gesture. Cancellation can also resolve normally.
+      await nt.files.save(backup.blob, 'light-notes-backup.zip')
+      if (exportReady.onclose === cleanup) setText(message, tr('已发起保存，请检查目标位置。', 'Save requested. Check the destination.'))
+    } catch {
+      if (exportReady.onclose === cleanup) setText(message, tr('保存失败，请重试或复制合并 Markdown。', 'Save failed. Retry or copy merged Markdown.'))
+    } finally { if (exportReady.onclose === cleanup) zipButton.disabled = false }
+  }
+  copyButton.onclick = async () => {
+    copyButton.disabled = true
+    const copied = await copyText(backup.merged)
+    if (exportReady.onclose !== cleanup) return
+    copyButton.disabled = false
+    if (copied) setText(message, tr('合并 Markdown 已复制', 'Merged Markdown copied'))
+    else showText(backup.merged)
+  }
+}
+
+async function prepareExport() {
+  if (busy) return
+  busy = true
+  byId('app').inert = true
+  try {
+    if (!(await flush())) return
+    const notes = await book.snapshot()
+    showBackup({ blob: zipEntries(exportEntries(notes)), merged: mergedExport(notes), count: notes.length })
+  } catch (e) {
+    await nt.ui.toast(e instanceof Error && e.message === 'storage_changed'
+      ? tr('笔记在读取时发生变化，请稍后重试。', 'Notes changed while reading. Try again.')
+      : tr('备份读取失败，未生成文件。', 'Backup read failed; no file was generated.'))
+  } finally { byId('app').inert = false; busy = false }
 }
 
 function newRow(id: string) {
@@ -291,6 +451,7 @@ function render() {
   byId('app').hidden = false
   byId('app').classList.toggle('split', split && !empty)
   byId('start').hidden = !empty
+  byId('emptyMore').hidden = !ready
   byId('library').hidden = empty || (!split && !!book.current)
   byId('detail').hidden = !book.current
   // The host renders Markdown asynchronously. Drop the previous article while
@@ -313,6 +474,7 @@ async function flush() {
     await book.save()
     error = ''
     if (changed && !byId('library').hidden) list(!busy)
+    if (changed) announceCapacity()
     return true
   } catch (e) {
     const code = (e as { code?: string })?.code
@@ -369,17 +531,25 @@ async function back() {
 }
 
 async function removeNote(note: Note, discard: boolean) {
-  const message = discard ? tr('放弃未保存的修改？', 'Discard unsaved changes?')
-    : tr(`删除「${nameOf(note).slice(0, 60)}」？此操作无法撤销。`, `Delete “${nameOf(note).slice(0, 60)}”? This cannot be undone.`)
-  if (!(await nt.ui.confirm(message)) || !book.get(note.id)) return
   const active = book.current?.id === note.id
-  if (discard && !active) return
+  const confirmed = book.saved.get(note.id)
+  if (discard && (!active || !book.dirty)) return
+  if (active && !discard && book.dirty) {
+    await nt.ui.toast(tr('请先保存或明确放弃未保存的修改。', 'Save or explicitly discard the unsaved changes first.'))
+    return
+  }
+  if (!discard && !confirmed) return
+  const message = discard ? tr('放弃未保存的修改？', 'Discard unsaved changes?')
+    : tr(`删除「${nameOf(note).slice(0, 60)}」？删除后 5 秒内可撤销。`, `Delete “${nameOf(note).slice(0, 60)}”? Undo is available for 5 seconds.`)
+  if (!(await nt.ui.confirm(message)) || !book.get(note.id)) return
+  if (active && (book.current?.id !== note.id || (discard && book.current !== note))) return
   busy = true
   if (active) clearTimeout(saveTimer)
   byId('app').inert = active
   try {
-    if (discard) book.current = book.saved.get(note.id)
-    else await book.remove(note.id)
+    let deleted: Note | undefined
+    if (discard) await book.discard(note)
+    else deleted = await book.remove(note.id, confirmed)
     if (active) {
       error = ''
       editing = false
@@ -387,9 +557,17 @@ async function removeNote(note: Note, discard: boolean) {
     }
     render()
     if (active && !wide.matches) results.scrollTop = listScroll
-  } catch {
+    if (deleted) showUndo(deleted)
+    announceCapacity()
+  } catch (e) {
     if (active && book.dirty) void flush()
-    await nt.ui.toast(tr('删除失败，请重试', 'Delete failed. Try again.'))
+    if (confirmed && e instanceof Error && e.message === 'delete_unverified') {
+      showBackup(noteMarkdown(confirmed), tr('无法确认删除结果，请先复制下方内容。', 'Could not verify deletion. Copy the text below to keep it.'))
+      return
+    }
+    await nt.ui.toast(e instanceof Error && e.message === 'delete_conflict'
+      ? tr('笔记已变化，请核对后重试。', 'Note changed. Review it and try again.')
+      : tr('删除失败，请重试', 'Delete failed. Try again.'))
   }
   finally { byId('app').inert = false; busy = false }
 }
@@ -398,7 +576,7 @@ async function removeNote(note: Note, discard: boolean) {
 async function chooseAction(choices: { value: string; label: string }[], at: HTMLElement) {
   const popup = document.createElement('dialog')
   popup.className = 'note-actions'
-  popup.setAttribute('aria-label', byId('more').title)
+  popup.setAttribute('aria-label', at.title)
   const menu = document.createElement('div')
   menu.setAttribute('role', 'menu')
   const buttons = choices.map(({ value, label }) => {
@@ -431,7 +609,7 @@ async function chooseAction(choices: { value: string; label: string }[], at: HTM
   const position = () => {
     const r = at.getBoundingClientRect()
     const { offsetWidth: width, offsetHeight: height } = popup
-    const x = at === byId('more') ? r.right - width : r.left
+    const x = at === byId('more') || at === libraryMore ? r.right - width : r.left
     const y = r.bottom + 4 + height <= innerHeight - 8 ? r.bottom + 4 : r.top - height - 4
     popup.style.left = `${Math.max(8, Math.min(x, innerWidth - width - 8))}px`
     popup.style.top = `${Math.max(8, Math.min(y, innerHeight - height - 8))}px`
@@ -457,8 +635,8 @@ async function actions(id: string, at: HTMLElement) {
   const fromList = at !== byId('more')
   const choices = [{ value: 'copy', label: tr('复制 Markdown', 'Copy Markdown') }]
   if (fromList) choices.push({ value: 'star', label: starLabel(target) })
-  else if (error) choices.push({ value: 'discard', label: tr('放弃未保存的修改', 'Discard unsaved changes') })
-  choices.push({ value: 'delete', label: tr('删除笔记', 'Delete note') })
+  if (book.dirty && id === book.current?.id) choices.push({ value: 'discard', label: tr('放弃未保存的修改', 'Discard unsaved changes') })
+  if (book.saved.has(id)) choices.push({ value: 'delete', label: tr('删除笔记', 'Delete note') })
   menuOpen = true
   at.toggleAttribute('data-menu', true)
   try {
@@ -466,11 +644,9 @@ async function actions(id: string, at: HTMLElement) {
     const note = book.get(id)
     if (!action || !note) return
     if (action === 'copy') {
-      const text = note.title.trim() ? `# ${note.title.trim()}\n\n${note.body}` : note.body
-      try {
-        await nt.device.copy(text)
-        await nt.ui.toast(tr('已复制', 'Copied'))
-      } catch { await nt.ui.toast(tr('复制失败', 'Copy failed')) }
+      const text = noteMarkdown(note)
+      if (await copyText(text)) await nt.ui.toast(tr('已复制', 'Copied'))
+      else showBackup(text)
     } else if (action === 'star') {
       if (id === book.current?.id) {
         change({ starred: !target.starred })
@@ -478,6 +654,7 @@ async function actions(id: string, at: HTMLElement) {
       } else {
         await book.setStar(id, !target.starred)
         list()
+        announceCapacity()
       }
     } else if (action === 'delete' || action === 'discard') {
       await removeNote(note, action === 'discard')
@@ -486,10 +663,32 @@ async function actions(id: string, at: HTMLElement) {
   finally { at.removeAttribute('data-menu'); menuOpen = false }
 }
 
+async function libraryActions(at: HTMLElement) {
+  if (menuOpen || busy) return
+  menuOpen = true
+  at.toggleAttribute('data-menu', true)
+  try {
+    const action = await chooseAction([
+      { value: 'capacity', label: tr('容量估算', 'Storage estimate') },
+      { value: 'export', label: tr('导出全部笔记', 'Export all notes') },
+    ], at)
+    if (action === 'capacity') {
+      updateCapacityInfo()
+      capacityInfo.hidden = false
+    } else if (action === 'export') {
+      await prepareExport()
+    }
+  } finally {
+    at.removeAttribute('data-menu')
+    menuOpen = false
+  }
+}
+
 async function refresh() {
   try {
-    await book.refresh()
+    if (!await book.refresh()) return
     if (!ready) { ready = true; translate() }
+    announceCapacity()
   } catch {
     if (ready) void nt.ui.toast(tr('刷新笔记失败', 'Could not refresh notes'))
   }
@@ -501,8 +700,11 @@ query.oninput = () => { list(); results.scrollTop = 0 }
 byId('first').onclick = () => void (ready ? openNote() : refresh())
 byId('add').onclick = () => void openNote()
 byId('more').onclick = () => { if (book.current) void actions(book.current.id, byId('more')) }
+for (const at of [libraryMore, byId('emptyMore')]) at.onclick = () => void libraryActions(at)
 star.onclick = () => { if (book.current) change({ starred: !book.current.starred }) }
 byId('retry').onclick = flush
+byId('capacityClose').onclick = () => { capacityInfo.hidden = true }
+byId('exportClose').onclick = () => exportReady.close()
 title.oninput = () => change({ title: title.value })
 title.onkeydown = e => {
   if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); editor.focus() }
@@ -551,7 +753,7 @@ document.addEventListener('click', e => {
   const fromField = pressedInField
   pressedInField = false
   if (!editing || menuOpen || fromField || !(e.target instanceof Element)) return
-  if (e.target.closest('#editor, #title, #star, #more, #problem, #add, nt-row')) return
+  if (e.target.closest('#editor, #title, #star, #more, #problem, #add, nt-row, #libraryMore, #undo, #capacityInfo, #exportReady')) return
   void finishEditing()
 }, true)
 document.addEventListener('keydown', e => {

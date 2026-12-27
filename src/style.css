@@ -1,9 +1,10 @@
 [hidden] { display: none !important; }
 html, body { height: 100%; overflow: hidden; }
+body { display: flex; flex-direction: column; }
 #app {
   --inset: max(10px, var(--nt-card-margin));
   display: grid;
-  height: 100%;
+  flex: 1; width: 100%; min-height: 0;
   max-width: 1160px;
   margin: auto;
   grid-template-columns: minmax(0, 1fr);
@@ -15,6 +16,11 @@ html, body { height: 100%; overflow: hidden; }
 #start nt-empty { padding: 0 0 24px; }
 aside, article { display: flex; flex-direction: column; min-width: 0; }
 .bar { display: flex; align-items: center; gap: 10px; padding: 10px var(--inset) 4px; }
+.bar #libraryMore { flex: none; min-width: 40px; }
+@media (max-width: 359px), (min-width: 720px) and (max-width: 1100px) {
+  .bar { gap: 4px; }
+  .bar #new { display: none; }
+}
 .scroll { flex: 1; overflow: auto; overscroll-behavior: contain; padding: 2px 0 calc(2 * var(--nt-space)); }
 .search { position: relative; flex: 1; min-width: 0; }
 .search nt-icon { position: absolute; top: 50%; left: 12px; transform: translateY(-50%); color: var(--nt-text-variant); pointer-events: none; }
@@ -117,4 +123,29 @@ header { padding: 10px var(--nt-space) 14px; border-bottom: .5px solid var(--nt-
 #noText {
   display: block; width: 100%; padding: 14px var(--nt-space); text-align: left;
   background: none; color: var(--nt-text-variant); font: inherit; font-size: 15px; line-height: 1.65;
+}
+/* Reserve space for notices rather than covering the editor or Done button. */
+#undo, .capacity-info { width: min(560px, 100% - 16px); margin: 0 auto 8px; max-height: 38vh; overflow: auto; flex: none; }
+.undo-item, .capacity-info, #exportReady {
+  padding: 6px 12px; border: .5px solid var(--nt-outline-variant); border-radius: var(--nt-radius-small);
+  background: var(--nt-surface-high); color: var(--nt-text); font-size: 14px;
+}
+.undo-item, .capacity-info { display: flex; align-items: center; gap: 4px 8px; }
+.undo-item { flex-wrap: wrap; }
+.undo-item span, .capacity-info span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.undo-item span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.undo-item.failed span { flex: 1 0 100%; white-space: normal; color: var(--nt-error); }
+.capacity-info { color: var(--nt-text-variant); font-size: 13px; }
+.capacity-info[data-level="critical"] { color: var(--nt-error); background: var(--nt-error-container); font-weight: 600; }
+:is(.capacity-info, .undo-item, #exportReady) button {
+  padding: 4px 8px; min-height: 40px; background: none; color: var(--nt-primary); white-space: normal;
+}
+#exportReady { width: min(384px, 100% - 24px); max-height: calc(100% - 24px); padding: 16px; text-align: center; }
+#exportReady::backdrop { background: var(--nt-press); }
+#exportText { margin: 4px 0 12px; overflow-wrap: anywhere; }
+#exportReady button { width: 100%; }
+#exportReady #saveZip { background: var(--nt-primary); color: var(--nt-on-primary); }
+:is(.undo-item, #exportReady) textarea {
+  width: 100%; height: min(24vh, 160px); padding: 8px; border: 1px solid var(--nt-outline-variant);
+  background: var(--nt-surface); color: var(--nt-text); font: inherit; resize: vertical;
 }

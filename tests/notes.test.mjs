@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { Notebook, ordered, snippet, noteSummary, listDateKind } from '../src/notes.ts'
+import { crc32 } from 'node:zlib'
+import { Notebook, ordered, snippet, noteSummary, listDateKind, utf8Bytes, noteStorageBytes, storageBytes, capacityLevel, STORAGE_LIMIT, exportEntries, mergedExport, zipEntries } from '../src/notes.ts'
 
 const sample = (id, body = '') => ({ id, title: '', body, starred: false, updated: 1 })
 function fixture() {
@@ -187,4 +188,203 @@ test('storage failures in list actions retain the previous state and active sele
   await assert.rejects(book.remove('b'), /failed/)
   assert.deepEqual(book.get('b'), sample('b', 'other'))
   assert.equal(book.current.id, 'a')
+})
+
+test('delete returns an exact snapshot and restore refuses to overwrite a newer note', async () => {
+  const { book, records } = fixture()
+  const original = { ...book.current, title: '原题', body: '正文', starred: true, updated: 42 }
+  book.current = original
+  await book.save()
+  const deleted = await book.remove('a')
+  assert.deepEqual(deleted, original)
+  assert.equal(records.has('note:a'), false)
+  await book.restore(deleted)
+  assert.deepEqual(records.get('note:a'), original)
+  await book.remove('a')
+  records.set('note:a', { ...original, body: 'remote' })
+  await assert.rejects(book.restore(deleted), /restore_conflict/)
+  assert.equal(records.get('note:a').body, 'remote')
+})
+
+test('capacity uses UTF-8 storage bytes and exact warning boundaries', () => {
+  assert.equal(utf8Bytes('😀'), 4)
+  const ascii = sample('a', 'a')
+  const unicode = sample('中', '😀')
+  assert.ok(noteStorageBytes(unicode) > noteStorageBytes(ascii))
+  assert.equal(storageBytes([ascii, unicode]), noteStorageBytes(ascii) + noteStorageBytes(unicode))
+  assert.equal(capacityLevel(STORAGE_LIMIT * .8), 'warning')
+  assert.equal(capacityLevel(STORAGE_LIMIT * .95), 'critical')
+  assert.equal(capacityLevel(STORAGE_LIMIT * .8 - 1), 'ok')
+  assert.equal(capacityLevel(STORAGE_LIMIT * .95 - 1), 'warning')
+})
+
+test('backup entries preserve metadata/body, sanitize names, and produce a readable ZIP', async () => {
+  const notes = [{ ...sample('a', '正文\n第二行'), title: '坏/题:?', starred: true, updated: 123 }]
+  const entries = exportEntries(notes)
+  assert.equal(entries.length, 1)
+  assert.match(entries[0].name, /^001-坏_题__.md$/)
+  assert.match(entries[0].data, /"updated":123/)
+  assert.match(entries[0].data, /正文\n第二行/)
+  assert.match(mergedExport(notes), /坏\/题:\?/) // content is preserved even when the filename is safe
+  const bytes = new Uint8Array(await zipEntries(entries).arrayBuffer())
+  assert.deepEqual([...bytes.slice(0, 4)], [0x50, 0x4b, 0x03, 0x04])
+  assert.deepEqual([...bytes.slice(-22, -18)], [0x50, 0x4b, 0x05, 0x06])
+})
+
+test('discard and delete conflicts never remove a saved note or an unrelated draft', async () => {
+  const { book, records, storage } = fixture()
+  book.change({ body: 'saved' })
+  await book.save()
+  const saved = book.current
+  book.change({ body: 'draft' })
+  await assert.rejects(book.remove(), /delete_conflict/)
+  const draft = book.current
+  storage.set = async () => { throw new Error('quota') }
+  const failed = book.save()
+  await book.discard(draft)
+  await assert.rejects(failed, /quota/)
+  assert.equal(book.current, saved)
+  assert.equal(records.get('note:a'), saved)
+  records.set('note:a', sample('a', 'synced elsewhere'))
+  await assert.rejects(book.remove('a', saved), /delete_conflict/)
+  await book.refresh()
+  await assert.rejects(book.remove('a', saved), /delete_conflict/)
+  storage.remove = async () => {}
+  await assert.rejects(book.remove(), /delete_conflict/)
+  assert.equal(records.get('note:a').body, 'synced elsewhere')
+  book.current = sample('new', 'local only')
+  assert.equal(await book.remove(), undefined)
+  assert.equal(book.current.body, 'local only')
+  await book.discard(book.current)
+  assert.equal(book.current, undefined)
+  assert.equal(records.size, 1)
+})
+
+test('consecutive deletes, duplicate clicks, slow restore, retry and ordering preserve the active draft', async () => {
+  const { book, records, storage } = fixture()
+  const notes = [3, 1, 2].map(i => ({ ...sample(String(i), `正文 ${i}`), starred: i !== 3, updated: i }))
+  for (const n of notes) records.set('note:' + n.id, n)
+  await book.refresh()
+  book.change({ body: 'different draft' })
+  const draft = book.current
+  const [one, duplicate] = await Promise.all([book.remove('1'), book.remove('1')])
+  assert.equal(duplicate, undefined)
+  const two = await book.remove('2')
+  const set = storage.set
+  storage.set = async () => { throw new Error('quota') }
+  await assert.rejects(book.restore(one), /quota/)
+  assert.equal(book.saved.has('1'), false)
+  const gate = Promise.withResolvers()
+  storage.set = async (...args) => { await gate.promise; await set(...args) }
+  const pending = book.restore(two)
+  await assert.rejects(book.restore(two), /restore_conflict/)
+  assert.equal(await book.refresh(), false)
+  gate.resolve()
+  await pending
+  await book.restore(one)
+  assert.deepEqual(ordered(book.saved.values()), [notes[2], notes[1], notes[0]])
+  assert.equal(book.current, draft)
+  assert.equal(book.dirty, true)
+  assert.equal(records.has('note:a'), false)
+})
+
+test('a conflicting sync during restore cannot be reported as the restored version', async () => {
+  const { book, records, storage } = fixture()
+  storage.set = async key => records.set(key, sample('b', 'remote'))
+  await assert.rejects(book.restore(sample('b', 'old')), /restore_conflict/)
+  assert.equal(book.saved.has('b'), false)
+  assert.equal(records.get('note:b').body, 'remote')
+})
+
+test('failed readback after removal retains content without claiming verified deletion', async () => {
+  const { book, storage, records } = fixture()
+  book.change({ body: 'keep this text' })
+  await book.save()
+  storage.get = async key => {
+    if (!records.has(key)) throw new Error('unavailable')
+    return records.get(key)
+  }
+  await assert.rejects(book.remove(), /delete_unverified/)
+  assert.equal(records.size, 0)
+  assert.equal(book.get('a').body, 'keep this text')
+})
+
+test('capacity measures escaped JSON and non-note keys, not characters or unsaved text', async () => {
+  const { book, records } = fixture()
+  assert.equal(book.estimateBytes(), 0)
+  assert.equal(STORAGE_LIMIT, 1 << 20)
+  const n = sample('中文', '😀\n"\\'.repeat(20000))
+  records.set('note:中文', n)
+  records.set('other', '记')
+  await book.refresh()
+  book.change({ body: 'unsaved' })
+  assert.equal(book.estimateBytes(), Buffer.byteLength('note:中文' + JSON.stringify(n) + 'other"记"'))
+  for (const [level, below, above] of [[.8, 'ok', 'warning'], [.95, 'warning', 'critical']]) {
+    const boundary = Math.ceil(STORAGE_LIMIT * level)
+    assert.equal(capacityLevel(boundary - 1), below)
+    assert.equal(capacityLevel(boundary), above)
+  }
+})
+
+test('backup requires complete matching reads and saved drafts, then recovers on retry', async () => {
+  const { book, records, storage } = fixture()
+  assert.deepEqual(await book.snapshot(), [])
+  assert.match(mergedExport([]), /No notes/)
+  book.change({ body: 'save me' })
+  await assert.rejects(book.snapshot(), /storage_changed/)
+  await book.save()
+  const { get, keys } = storage
+  storage.get = async () => { throw new Error('read failed') }
+  await assert.rejects(book.snapshot(), /read failed/)
+  storage.get = async () => undefined
+  await assert.rejects(book.snapshot(), /invalid_note/)
+  storage.get = get
+  storage.keys = async () => []
+  await assert.rejects(book.snapshot(), /storage_changed/)
+  let reads = 0
+  storage.keys = async () => ++reads === 2 ? [] : keys()
+  await assert.rejects(book.snapshot(), /storage_changed/)
+  storage.keys = keys
+  storage.get = async key => ++reads === 4 ? sample('a', 'changed') : get(key)
+  await assert.rejects(book.snapshot(), /storage_changed/)
+  storage.get = get
+  records.set('note:b', { id: 'b' })
+  await assert.rejects(book.snapshot(), /invalid_note/)
+  records.delete('note:b')
+  assert.deepEqual(await book.snapshot(), [book.current])
+})
+
+test('multi-entry ZIP directory, CRC, names, exact metadata and Markdown match the whole library', async () => {
+  const notes = ['a/b\n:c?', 'a/b\n:c?', '', '中文😀'.repeat(70), 'A --> B'].map((title, i) => ({
+    ...sample(`${i}`, i === 2 ? '第一行\n第二行' : '**文**\r\n😀\n'.repeat(i === 3 ? 24000 : 1)),
+    title, starred: i % 2 === 0, updated: 100 - i,
+  }))
+  const entries = exportEntries(notes)
+  assert.equal(new Set(entries.map(e => e.name)).size, notes.length)
+  const merged = mergedExport(notes)
+  const zip = Buffer.from(await zipEntries(entries).arrayBuffer())
+  let offset = zip.readUInt32LE(zip.length - 6)
+  assert.equal(zip.readUInt16LE(zip.length - 12), notes.length)
+  for (const [i, { name, data }] of entries.entries()) {
+    assert.ok(Buffer.byteLength(name) <= 255)
+    assert.doesNotMatch(name, /[\\/:*?"<>|\n\r�]/)
+    assert.ok(merged.includes(data))
+    const { body, ...meta } = notes[i]
+    assert.deepEqual(JSON.parse(data.match(/^<!-- light-notes (.*?) -->\n/)[1]), meta)
+    assert.equal(data.slice(data.indexOf('\n') + 1), (meta.title ? `# ${meta.title}\n\n` : '') + body)
+    assert.equal(zip.readUInt32LE(offset), 0x02014b50)
+    assert.equal(zip.readUInt16LE(offset + 8), 0x800)
+    const len = zip.readUInt16LE(offset + 28)
+    const local = zip.readUInt32LE(offset + 42)
+    assert.equal(zip.readUInt32LE(local), 0x04034b50)
+    assert.equal(zip.toString('utf8', offset + 46, offset + 46 + len), name)
+    assert.equal(zip.toString('utf8', local + 30, local + 30 + len), name)
+    const start = local + 30 + len
+    const content = zip.subarray(start, start + zip.readUInt32LE(offset + 24))
+    assert.equal(content.toString(), data)
+    assert.equal(crc32(content), zip.readUInt32LE(offset + 16))
+    assert.equal(crc32(content), zip.readUInt32LE(local + 14))
+    offset += 46 + len
+  }
+  assert.equal(offset, zip.length - 22)
 })
