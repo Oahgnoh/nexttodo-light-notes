@@ -283,26 +283,9 @@ export class Notebook {
       let after
       try { after = await this.storage.get(key) } catch { throw new Error('delete_unverified') }
       if (after !== undefined) throw new Error('delete_conflict')
-      this.saved.delete(id)
-      if (this.current?.id === id && this.current === active) this.current = undefined
-      return { ...snapshot }
+       this.saved.delete(id)
+       if (this.current?.id === id && this.current === active) this.current = undefined
     } finally { this.changing.delete(id) }
-  }
-
-  async restore(note: Note) {
-    const key = prefix + note.id
-    if (this.changing.has(note.id)) throw new Error('restore_conflict')
-    this.changing.add(note.id)
-    try {
-      const existing = await this.storage.get(key)
-      if (existing !== undefined || this.current?.id === note.id) throw new Error('restore_conflict')
-      await this.storage.set(key, { ...note })
-      this.revision++
-      const stored = await this.storage.get(key)
-      if (!isNote(stored, key) || !sameNote(note, stored)) throw new Error('restore_conflict')
-      this.saved.set(note.id, stored)
-      return stored
-    } finally { this.changing.delete(note.id) }
   }
 
   private async readAll() {

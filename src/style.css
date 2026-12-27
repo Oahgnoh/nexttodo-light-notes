@@ -105,9 +105,9 @@ nt-row[aria-current] :is(time, .snippet) { color: var(--nt-on-selection); opacit
 @media (hover: hover) { #star:hover svg { transform: scale(1.08); } }
 @media (prefers-reduced-motion: no-preference) {
   nt-button, #star svg { transition: transform .18s ease-out, color .18s ease, fill .18s ease, filter .18s ease; }
-  .icon-button, .export-action, .undo-item button { transition: transform .16s ease-out, color .16s ease, background-color .16s ease; }
+  .icon-button, .export-action { transition: transform .16s ease-out, color .16s ease, background-color .16s ease; }
   #query { transition: border-color .15s ease, box-shadow .15s ease; }
-  :is(nt-button, .icon-button:not(#star), .export-action, .undo-item button):active { transform: scale(.96); transition-duration: .08s; }
+  :is(nt-button, .icon-button:not(#star), .export-action):active { transform: scale(.96); transition-duration: .08s; }
   #star:active svg { transform: scale(.86); transition-duration: .08s; }
   #star[aria-pressed="true"] svg { animation: light-star .24s ease-out; }
   @keyframes light-star { 0% { transform: scale(.88); } 55% { transform: scale(1.14); } 100% { transform: scale(1); } }
@@ -143,8 +143,8 @@ header { padding: 10px var(--nt-space) 14px; border-bottom: .5px solid var(--nt-
   background: none; color: var(--nt-text-variant); font: inherit; font-size: 15px; line-height: 1.65;
 }
 /* Reserve space for notices rather than covering the editor or Done button. */
-#undo, .capacity-info { width: min(520px, 100% - 20px); margin: 0 auto 10px; max-height: 34vh; overflow: auto; flex: none; }
-.undo-item, .capacity-info, #exportReady, #preparing {
+.capacity-info { width: min(520px, 100% - 20px); margin: 0 auto 10px; max-height: 34vh; overflow: auto; flex: none; }
+.capacity-info, #exportReady, #preparing {
   border: 1px solid var(--nt-outline-variant); border-radius: var(--nt-radius-small);
   background: var(--nt-surface-high); color: var(--nt-text); font-size: 14px;
 }
@@ -159,22 +159,9 @@ header { padding: 10px var(--nt-space) 14px; border-bottom: .5px solid var(--nt-
 #capacityMeter div { width: var(--used); height: 100%; background: var(--meter); border-radius: inherit; }
 #capacityWarning { display: flex; align-items: center; gap: 6px; margin-top: 8px; color: var(--nt-error); }
 #capacityWarning nt-icon { flex: none; }
-.undo-item {
-  display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; position: relative; overflow: hidden;
-  padding: 5px 8px 5px 14px; background: var(--nt-inverse-surface); color: var(--nt-on-inverse-surface);
-}
-.undo-item + .undo-item { margin-top: 6px; }
-.undo-item > span { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.undo-item strong { font-weight: 600; }
-.undo-item button, .export-action {
+.export-action {
   display: flex; align-items: center; justify-content: center; gap: 6px; padding: 4px 8px; white-space: normal;
 }
-.undo-item button { background: none; color: var(--nt-inverse-primary); }
-.undo-item button:focus-visible { outline-color: currentColor; }
-.undo-item.failed { background: var(--nt-surface-high); color: var(--nt-text); padding: 12px; }
-.undo-item.failed > span { flex: 1 0 100%; white-space: normal; color: var(--nt-error); }
-.undo-item.failed button { color: var(--nt-primary); }
-.undo-item.failed button:last-of-type { margin-left: auto; color: var(--nt-text-variant); }
 #preparing {
   position: fixed; bottom: 16px; align-self: center; display: flex; align-items: center; gap: 10px;
   padding: 10px 16px; box-shadow: 0 4px 16px var(--nt-press);
@@ -193,19 +180,15 @@ header { padding: 10px var(--nt-space) 14px; border-bottom: .5px solid var(--nt-
 .export-action { width: 100%; min-height: 44px; gap: 8px; background: var(--nt-primary); color: var(--nt-on-primary); }
 #saveZip:not([hidden]) + #copyBackup { margin-top: 8px; background: var(--nt-surface-container); color: var(--nt-primary); }
 #backupFallback { display: block; margin-bottom: 14px; }
-:is(.undo-item, #exportReady) textarea {
+#exportReady textarea {
   width: 100%; height: min(24vh, 160px); padding: 8px; border: 1px solid var(--nt-outline-variant);
   background: var(--nt-surface); color: var(--nt-text); font: inherit; resize: vertical; border-radius: var(--nt-radius-small);
 }
-:is(.undo-item, #exportReady) textarea:focus { border-color: var(--nt-primary); }
+:is(#exportReady) textarea:focus { border-color: var(--nt-primary); }
 @media (prefers-reduced-motion: no-preference) {
   .note-actions[open] { animation: menu-in .13s ease-out; }
-  #exportReady[open], .capacity-info, .undo-item, #problem { animation: panel-in .16s ease-out; }
+  #exportReady[open], .capacity-info, #problem { animation: panel-in .16s ease-out; }
   #capacityMeter div { transition: width .24s ease, background-color .2s ease; }
-  .undo-item:not(.restoring, .failed)::after {
-    content: ''; position: absolute; inset: auto 0 0; height: 3px; background: var(--nt-inverse-primary);
-    transform-origin: left; animation: countdown var(--duration) linear forwards;
-  }
   #preparing::before {
     content: ''; width: 13px; height: 13px; border-radius: 50%; border: 2px solid var(--nt-outline-variant);
     border-top-color: var(--nt-primary); animation: spin .8s linear infinite;
@@ -213,5 +196,4 @@ header { padding: 10px var(--nt-space) 14px; border-bottom: .5px solid var(--nt-
   @keyframes spin { to { transform: rotate(1turn); } }
   @keyframes menu-in { from { opacity: 0; transform: scale(.96); } }
   @keyframes panel-in { from { opacity: 0; transform: translateY(5px); } }
-  @keyframes countdown { to { transform: scaleX(0); } }
 }

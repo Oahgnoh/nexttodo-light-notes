@@ -82,7 +82,7 @@ test('search shows matching text beyond the ordinary preview, preserving case an
   assert.match(noteSummary(sample('b', '😀'.repeat(90) + '目的地'), '目的地').summary, /^…😀{0,6}目的地$/u)
 })
 
-test('slow saves are serialized and coalesce later edits, including undo', async () => {
+test('slow saves are serialized and coalesce later edits', async () => {
   const { book, storage } = fixture()
   const writes = []
   const gate = Promise.withResolvers()
@@ -190,20 +190,17 @@ test('storage failures in list actions retain the previous state and active sele
   assert.equal(book.current.id, 'a')
 })
 
-test('delete returns an exact snapshot and restore refuses to overwrite a newer note', async () => {
+test('delete removes the confirmed note and cannot overwrite a newer note', async () => {
   const { book, records } = fixture()
   const original = { ...book.current, title: '原题', body: '正文', starred: true, updated: 42 }
   book.current = original
   await book.save()
-  const deleted = await book.remove('a')
-  assert.deepEqual(deleted, original)
-  assert.equal(records.has('note:a'), false)
-  await book.restore(deleted)
-  assert.deepEqual(records.get('note:a'), original)
-  await book.remove('a')
   records.set('note:a', { ...original, body: 'remote' })
-  await assert.rejects(book.restore(deleted), /restore_conflict/)
-  assert.equal(records.get('note:a').body, 'remote')
+  await assert.rejects(book.remove('a', original), /delete_conflict/)
+  records.set('note:a', original)
+  await book.refresh()
+  await book.remove('a')
+  assert.equal(records.has('note:a'), false)
 })
 
 test('capacity uses UTF-8 storage bytes and exact warning boundaries', () => {
@@ -260,40 +257,20 @@ test('discard and delete conflicts never remove a saved note or an unrelated dra
   assert.equal(records.size, 1)
 })
 
-test('consecutive deletes, duplicate clicks, slow restore, retry and ordering preserve the active draft', async () => {
+test('consecutive deletes and duplicate clicks preserve the active draft and ordering', async () => {
   const { book, records, storage } = fixture()
   const notes = [3, 1, 2].map(i => ({ ...sample(String(i), `正文 ${i}`), starred: i !== 3, updated: i }))
   for (const n of notes) records.set('note:' + n.id, n)
   await book.refresh()
   book.change({ body: 'different draft' })
   const draft = book.current
-  const [one, duplicate] = await Promise.all([book.remove('1'), book.remove('1')])
+  const [, duplicate] = await Promise.all([book.remove('1'), book.remove('1')])
   assert.equal(duplicate, undefined)
-  const two = await book.remove('2')
-  const set = storage.set
-  storage.set = async () => { throw new Error('quota') }
-  await assert.rejects(book.restore(one), /quota/)
-  assert.equal(book.saved.has('1'), false)
-  const gate = Promise.withResolvers()
-  storage.set = async (...args) => { await gate.promise; await set(...args) }
-  const pending = book.restore(two)
-  await assert.rejects(book.restore(two), /restore_conflict/)
-  assert.equal(await book.refresh(), false)
-  gate.resolve()
-  await pending
-  await book.restore(one)
-  assert.deepEqual(ordered(book.saved.values()), [notes[2], notes[1], notes[0]])
+  await book.remove('2')
+  assert.deepEqual(ordered(book.saved.values()), [notes[0]])
   assert.equal(book.current, draft)
   assert.equal(book.dirty, true)
   assert.equal(records.has('note:a'), false)
-})
-
-test('a conflicting sync during restore cannot be reported as the restored version', async () => {
-  const { book, records, storage } = fixture()
-  storage.set = async key => records.set(key, sample('b', 'remote'))
-  await assert.rejects(book.restore(sample('b', 'old')), /restore_conflict/)
-  assert.equal(book.saved.has('b'), false)
-  assert.equal(records.get('note:b').body, 'remote')
 })
 
 test('failed readback after removal retains content without claiming verified deletion', async () => {

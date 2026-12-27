@@ -18,7 +18,6 @@ const star = byId('star')
 const libraryMore = byId('libraryMore')
 const capacityInfo = byId('capacityInfo')
 const capacityMeter = byId('capacityMeter')
-const undo = byId('undo')
 const exportReady = byId<HTMLDialogElement>('exportReady')
 const backupFallback = byId<HTMLTextAreaElement>('backupFallback')
 const zipButton = byId<HTMLButtonElement>('saveZip')
@@ -131,70 +130,6 @@ function icon(name: string) {
   el.setAttribute('size', '17')
   el.setAttribute('aria-hidden', 'true')
   return el
-}
-
-// Each action owns its ID and timer. A failed or slow restore must outlive the timeout.
-function showUndo(note: Note) {
-  const item = document.createElement('div')
-  item.className = 'undo-item'
-  item.dataset.id = note.id
-  const message = document.createElement('span')
-  const button = document.createElement('button')
-  const name = nameOf(note)
-  const nameText = document.createElement('strong')
-  nameText.textContent = name
-  message.append(tr('已删除笔记', 'Note deleted'), ' · ', nameText)
-  message.title = name
-  button.append(icon('undo-2'), tr('撤销', 'Undo'))
-  label(button, tr(`撤销删除：${name}`, `Undo deletion: ${name}`))
-  item.append(message, button)
-  undo.prepend(item)
-  undo.hidden = false
-  undo.scrollTop = 0
-  const close = () => {
-    item.remove()
-    undo.hidden = !undo.childElementCount
-  }
-  const duration = 5000
-  item.style.setProperty('--duration', `${duration}ms`)
-  const timer = window.setTimeout(close, duration)
-  button.onclick = async () => {
-    if (!item.isConnected || button.disabled || busy || menuOpen) return
-    clearTimeout(timer)
-    button.disabled = true
-    item.classList.add('restoring')
-    try {
-      await book.restore(note)
-    } catch (e) {
-      item.classList.remove('restoring')
-      message.textContent = e instanceof Error && e.message === 'restore_conflict'
-        ? tr('同步冲突，未覆盖已有笔记。请复制下方内容。', 'Sync conflict. Copy the text below to keep it.')
-        : tr('恢复失败，请重试或复制下方内容。', 'Restore failed. Retry or copy the text below.')
-      button.disabled = false
-      button.textContent = tr('重试', 'Retry')
-      label(button, tr(`重试恢复：${name}`, `Retry restoring: ${name}`))
-      if (item.classList.contains('failed')) return
-      item.classList.add('failed')
-      const text = document.createElement('textarea')
-      text.readOnly = true
-      text.value = noteMarkdown(note)
-      text.setAttribute('aria-label', name)
-      const copy = document.createElement('button')
-      copy.textContent = tr('复制内容', 'Copy content')
-      copy.onclick = async () => {
-        if (await copyText(text.value)) copy.textContent = tr('已复制', 'Copied')
-        else { text.focus(); text.select(); message.textContent = manualCopy() }
-      }
-      const dismiss = document.createElement('button')
-      dismiss.textContent = tr('关闭', 'Close')
-      dismiss.onclick = close
-      item.append(copy, dismiss, text)
-      return
-    }
-    close()
-    render()
-    announceCapacity()
-  }
 }
 
 const manualCopy = () => tr('无法自动复制，请从文本框中手动复制。', 'Automatic copy unavailable. Copy the text manually.')
@@ -585,16 +520,15 @@ async function removeNote(note: Note, discard: boolean) {
   }
   if (!discard && !confirmed) return
   const message = discard ? tr('放弃未保存的修改？', 'Discard unsaved changes?')
-    : tr(`删除「${nameOf(note).slice(0, 60)}」？删除后 5 秒内可撤销。`, `Delete “${nameOf(note).slice(0, 60)}”? Undo is available for 5 seconds.`)
+    : tr(`删除「${nameOf(note).slice(0, 60)}」？`, `Delete “${nameOf(note).slice(0, 60)}”?`)
   if (!(await nt.ui.confirm(message)) || !book.get(note.id)) return
   if (active && (book.current?.id !== note.id || (discard && book.current !== note))) return
   busy = true
   if (active) clearTimeout(saveTimer)
   byId('app').inert = active
   try {
-    let deleted: Note | undefined
     if (discard) await book.discard(note)
-    else deleted = await book.remove(note.id, confirmed)
+    else await book.remove(note.id, confirmed)
     if (active) {
       error = ''
       editing = false
@@ -602,7 +536,6 @@ async function removeNote(note: Note, discard: boolean) {
     }
     render()
     if (active && !wide.matches) results.scrollTop = listScroll
-    if (deleted) showUndo(deleted)
     announceCapacity()
   } catch (e) {
     if (active && book.dirty) void flush()
@@ -819,7 +752,7 @@ document.addEventListener('click', e => {
   const fromField = pressedInField
   pressedInField = false
   if (!editing || menuOpen || fromField || !(e.target instanceof Element)) return
-  if (e.target.closest('#editor, #title, #star, #more, #problem, #add, nt-row, #libraryMore, #undo, #capacityInfo, #exportReady')) return
+  if (e.target.closest('#editor, #title, #star, #more, #problem, #add, nt-row, #libraryMore, #capacityInfo, #exportReady')) return
   void finishEditing()
 }, true)
 document.addEventListener('keydown', e => {
