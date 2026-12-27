@@ -3,6 +3,16 @@ import type { Nt } from '@nexttodo/plugin'
 export type Note = { id: string; title: string; body: string; starred: boolean; updated: number }
 const prefix = 'note:'
 
+/** Yesterday is a local calendar day, not the previous 24 hours. */
+export function listDateKind(updated: number, now: Date) {
+  const date = new Date(updated)
+  const day = date.toDateString()
+  if (day === now.toDateString()) return 'today'
+  const year = now.getFullYear()
+  if (day === new Date(year, now.getMonth(), now.getDate() - 1).toDateString()) return 'yesterday'
+  return date.getFullYear() === year ? 'monthDay' : 'full'
+}
+
 export function ordered(notes: Iterable<Note>, query = '') {
   const q = query.trim().toLowerCase()
   return Array.from(notes)

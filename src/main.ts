@@ -1,4 +1,4 @@
-import { Notebook, ordered, noteSummary, type Note } from './notes'
+import { Notebook, ordered, noteSummary, listDateKind, type Note } from './notes'
 import { noteGestures } from './gestures'
 
 const book = new Notebook(nt.storage)
@@ -9,6 +9,9 @@ const editor = byId<HTMLElement & { value: string }>('editor')
 const preview = byId('preview')
 const markdown = preview.querySelector('nt-markdown')!
 const heading = byId('heading')
+const addTitle = byId('addTitle')
+const page = byId('page')
+const saveStatus = byId('status')
 const noText = byId('noText')
 const results = byId('results')
 const star = byId('star')
@@ -55,6 +58,7 @@ function translate() {
     intro: ready ? tr('记下一个想法，或列一份清单。', 'Capture an idea or start a checklist.') : '',
     create: ready ? tr('新建笔记', 'New note') : tr('重新加载', 'Reload'),
     new: tr('新建', 'New'),
+    addTitleLabel: tr('添加标题', 'Add title'),
     noMatch: tr('没有找到笔记', 'No matching notes'), hint: tr('换个关键词试试', 'Try another search'),
     noText: tr('添加正文', 'Add text'), retry: tr('重试', 'Retry'),
   }
@@ -62,7 +66,7 @@ function translate() {
   label(byId('more'), tr('更多操作', 'More actions'))
   query.placeholder = tr('搜索笔记', 'Search notes')
   query.setAttribute('aria-label', query.placeholder)
-  title.placeholder = tr('标题', 'Title')
+  title.placeholder = tr('标题（可选）', 'Title (optional)')
   title.setAttribute('aria-label', title.placeholder)
   editor.setAttribute('placeholder', tr('写点什么… 支持 Markdown', 'Start writing… Markdown supported'))
   editor.setAttribute('aria-label', tr('正文', 'Note text'))
@@ -96,24 +100,29 @@ function setMatch(el: HTMLElement, text: string, key: string) {
   el.replaceChildren(text.slice(0, at), hit, text.slice(at + key.length))
 }
 
-function updateRow(el: HTMLElement, n: Note, key: string) {
+function updateRow(el: HTMLElement, n: Note, key: string, now: Date) {
   el.toggleAttribute('chevron', !wide.matches)
   if (wide.matches && book.current?.id === n.id) el.setAttribute('aria-current', 'true')
   else el.removeAttribute('aria-current')
   el.querySelector('svg')!.toggleAttribute('hidden', !n.starred)
-  const today = new Date(n.updated).toDateString() === new Date().toDateString()
+  const kind = listDateKind(n.updated, now)
   const { title, summary } = noteSummary(n, key)
   const name = el.querySelector('strong')!
   const time = el.querySelector('time')!
   name.title = title || untitled()
   time.title = `${fullDate.format(n.updated)} ${clock.format(n.updated)}`
   setMatch(name, name.title, title ? key : '')
-  setText(time, (today ? clock : smallDate).format(n.updated))
-  setMatch(el.querySelector('.snippet')!, summary || tr('无更多内容', 'No additional text'), summary ? key : '')
+  setText(time, kind === 'yesterday' ? tr('昨天', 'Yesterday')
+    : (kind === 'today' ? clock : kind === 'full' ? fullDate : smallDate).format(n.updated))
+  const sub = el.querySelector<HTMLElement>('.snippet')!
+  sub.hidden = !summary
+  el.toggleAttribute('data-compact', !summary)
+  setMatch(sub, summary, key)
 }
 
 function list(followMove = false) {
   const key = query.value.trim().toLowerCase()
+  const now = new Date()
   const notes = ordered(book.saved.values(), key)
   let moved: HTMLElement | undefined
   // Keep native rows alive across save echoes, so focus and long presses survive.
@@ -127,7 +136,7 @@ function list(followMove = false) {
     items.forEach((note, i) => {
       const el = rows.get(note.id) ?? newRow(note.id)
       rows.delete(note.id)
-      updateRow(el, note, key)
+      updateRow(el, note, key, now)
       if (group.children[i] !== el) {
         group.insertBefore(el, group.children.item(i))
         if (followMove && el.hasAttribute('aria-current')) moved = el
@@ -141,14 +150,17 @@ function list(followMove = false) {
 
 const starLabel = (n: Note) => n.starred ? tr('取消星标', 'Unstar') : tr('添加星标', 'Star')
 
-function status() {
+function status(saved = false) {
   const n = book.current
   if (!n) return
   const size = n.body.length
   setText(byId('count'), tr(`${size} 字符`, `${size} character${size === 1 ? '' : 's'}`))
   setText(byId('date'), `${fullDate.format(n.updated)} ${clock.format(n.updated)}`)
-  setText(byId('status'), error ? tr('未保存', 'Unsaved') : book.dirty ? tr('保存中…', 'Saving…')
-    : book.saved.has(n.id) ? tr('已保存', 'Saved') : tr('自动保存', 'Auto-save'))
+  // Fade only a real save. Rendering the storage echo must not replay it.
+  if (saved) saveStatus.dataset.saved = n.id
+  if (error || book.dirty || saveStatus.dataset.saved !== n.id) delete saveStatus.dataset.saved
+  setText(saveStatus, error ? tr('未保存', 'Unsaved') : book.dirty ? tr('保存中…', 'Saving…')
+    : saveStatus.dataset.saved ? tr('已保存', 'Saved') : book.saved.has(n.id) ? '' : tr('自动保存', 'Auto-save'))
   byId('problem').hidden = !error
   byId('reason').textContent = error
   star.setAttribute('aria-pressed', String(n.starred))
@@ -159,7 +171,8 @@ function showNote() {
   const n = book.current
   if (!n) return
   title.hidden = editor.hidden = !editing
-  heading.hidden = editing
+  heading.hidden = editing || !n.title.trim()
+  addTitle.hidden = editing || !heading.hidden
   preview.hidden = editing || !n.body.trim()
   noText.hidden = editing || !preview.hidden
   if (editing) {
@@ -169,7 +182,7 @@ function showNote() {
     // Reassigning the native editor resets its undo history and selection.
     if (editor.value !== n.body) editor.value = n.body
   } else {
-    setText(heading, n.title.trim() || untitled())
+    setText(heading, n.title.trim())
     if (markdown.getAttribute('text') !== n.body) markdown.setAttribute('text', n.body)
   }
   status()
@@ -194,10 +207,53 @@ function updateTools() {
 new ResizeObserver(updateTools).observe(editor)
 finePointer.addEventListener('change', updateTools)
 
-function beginEditing(field: HTMLElement) {
-  if (!book.current || editing || busy || menuOpen) return
-  editing = true
+let displayedId: string | undefined
+let stopFollowing: (() => void) | undefined
+
+// The native editor keeps its own selection but exposes no caret API. Anchor a
+// tap to the same relative line, or preserve scroll progress for keyboard/Done.
+function switchView(toEdit: boolean, tapY?: number) {
+  stopFollowing?.()
+  const before = preview.getBoundingClientRect()
+  const anchor = tapY !== undefined && before.height ? (tapY - before.top) / before.height : null
+  const progress = page.scrollTop / Math.max(1, page.scrollHeight - page.clientHeight)
+  editing = toEdit
   showNote()
+  const target = toEdit ? editor : preview
+  if (target.hidden || (!progress && anchor === null)) return
+
+  const follow = () => {
+    if (anchor === null) {
+      page.scrollTop = progress * (page.scrollHeight - page.clientHeight)
+    } else {
+      const rect = editor.getBoundingClientRect()
+      const textHeight = Math.max(0, rect.height - (finePointer.matches ? 32 : 44))
+      page.scrollTop += rect.top + anchor * textHeight - Math.min(tapY!, page.getBoundingClientRect().bottom - 64)
+    }
+  }
+  // Both Markdown rendering and native textarea measurement can finish later.
+  // Stop correcting as soon as the user scrolls or starts typing.
+  const resize = new ResizeObserver(follow)
+  const events = new AbortController()
+  const stop = () => {
+    clearTimeout(deadline)
+    resize.disconnect()
+    events.abort()
+    stopFollowing = undefined
+  }
+  const deadline = window.setTimeout(stop, 1200)
+  stopFollowing = stop
+  for (const event of ['pointerdown', 'keydown', 'input', 'wheel', 'touchmove']) {
+    document.addEventListener(event, stop, { capture: true, passive: true, signal: events.signal })
+  }
+  resize.observe(target)
+  resize.observe(page)
+  follow()
+}
+
+function beginEditing(field: HTMLElement, tapY?: number) {
+  if (!book.current || editing || busy || menuOpen) return
+  switchView(true, tapY)
   field.focus({ preventScroll: true })
 }
 
@@ -206,9 +262,9 @@ async function finishEditing(fromDone?: 'pointer' | 'keyboard') {
   const focused = document.activeElement
   if (!editing || !id || busy || !(await flush())) return
   if (!editing || book.current?.id !== id || book.dirty) return
+  if (!book.saved.has(id)) return back()
   const restoreFocus = fromDone && document.activeElement === focused
-  editing = false
-  showNote()
+  switchView(false)
   const body = preview.hidden ? noText : preview
   if (restoreFocus) {
     body.focus({ preventScroll: true })
@@ -224,6 +280,13 @@ async function finishEditing(fromDone?: 'pointer' | 'keyboard') {
 function render() {
   const split = wide.matches
   if (split && !book.current) book.current = ordered(book.saved.values())[0]
+  if (displayedId !== book.current?.id) {
+    displayedId = book.current?.id
+    stopFollowing?.()
+    page.scrollTop = 0
+    editor.value = ''
+    delete saveStatus.dataset.saved
+  }
   const empty = !book.saved.size && !book.current
   byId('app').hidden = false
   byId('app').classList.toggle('split', split && !empty)
@@ -245,8 +308,8 @@ function render() {
 
 async function flush() {
   clearTimeout(saveTimer)
+  const changed = book.dirty
   try {
-    const changed = book.dirty
     await book.save()
     error = ''
     if (changed && !byId('library').hidden) list(!busy)
@@ -257,14 +320,14 @@ async function flush() {
       : tr('保存失败，请检查存储空间或复制笔记。', 'Save failed. Check storage or copy this note.')
     return false
   } finally {
-    status()
+    status(changed && !error && !book.dirty)
   }
 }
 
 let lastSave = 0
 function change(fields: Parameters<Notebook['change']>[0]) {
   book.change(fields)
-  error = ''
+  if (!book.dirty) error = ''
   status()
   clearTimeout(saveTimer)
   if (!book.dirty) return
@@ -284,11 +347,9 @@ async function openNote(id?: string) {
       book.current = { id: nt.id(), title: '', body: '', updated: Date.now(), starred: false }
     } else book.current = book.saved.get(id)
     editing = !id
-    byId('page').scrollTop = 0
-    editor.value = ''
     render()
     enter(byId(wide.matches ? 'page' : 'detail'), wide.matches ? 6 : 16)
-    if (editing) title.focus()
+    if (editing) editor.focus({ preventScroll: true })
   } finally { busy = false }
 }
 
@@ -322,7 +383,7 @@ async function removeNote(note: Note, discard: boolean) {
     if (active) {
       error = ''
       editing = false
-      byId('page').scrollTop = 0
+      page.scrollTop = 0
     }
     render()
     if (active && !wide.matches) results.scrollTop = listScroll
@@ -456,6 +517,7 @@ for (const field of [title, editor]) field.addEventListener('blur', e => {
   if (e.relatedTarget && e.relatedTarget !== title && e.relatedTarget !== editor) saveOnLeave()
 })
 noText.onclick = () => beginEditing(editor)
+addTitle.onclick = () => beginEditing(title)
 
 // The focusable wrapper keeps Enter on a link distinct from Enter on the note.
 // nt-markdown handles links and ticks inside its closed shadow root. A tick
@@ -470,7 +532,7 @@ for (const el of [heading, preview]) {
   const field = el === heading ? title : editor
   el.addEventListener('click', e => {
     if (e.defaultPrevented || (el === preview && ticked) || window.getSelection()?.toString()) return
-    beginEditing(field)
+    beginEditing(field, el === preview && e.detail ? e.clientY : undefined)
   })
   el.addEventListener('keydown', e => {
     if (e.key !== 'Enter' || e.isComposing || e.target !== el) return

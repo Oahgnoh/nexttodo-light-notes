@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { Notebook, ordered, snippet, noteSummary } from '../src/notes.ts'
+import { Notebook, ordered, snippet, noteSummary, listDateKind } from '../src/notes.ts'
 
 const sample = (id, body = '') => ({ id, title: '', body, starred: false, updated: 1 })
 function fixture() {
@@ -42,6 +42,36 @@ test('list titles skip leading blanks and do not repeat the first line as a summ
   assert.deepEqual(noteSummary(sample('a', '\n  ## 旅行\r\n- [ ] 车票')), { title: '旅行', summary: '车票' })
   assert.deepEqual(noteSummary(sample('a', '只有一行')), { title: '只有一行', summary: '' })
   assert.deepEqual(noteSummary(sample('a', '  ')), { title: '', summary: '' })
+  assert.deepEqual(noteSummary({ title: '只有标题', body: '' }), { title: '只有标题', summary: '' })
+  const long = sample('a', '字'.repeat(120) + '\n第二行')
+  assert.deepEqual(noteSummary(long), { title: '字'.repeat(60), summary: '第二行' })
+  assert.equal(long.title, '')
+})
+
+test('list dates follow the local calendar across midnight, leap days and year boundaries', () => {
+  const now = new Date(2028, 2, 1, 23, 50)
+  assert.equal(listDateKind(+new Date(2028, 2, 1, 0, 1), now), 'today')
+  assert.equal(listDateKind(+new Date(2028, 1, 29, 0, 1), now), 'yesterday')
+  assert.equal(listDateKind(+new Date(2028, 1, 28, 23, 59), now), 'monthDay')
+  const jan = new Date(2028, 0, 1, 0, 1)
+  assert.equal(listDateKind(+new Date(2027, 11, 31, 23, 59), jan), 'yesterday')
+  assert.equal(listDateKind(+new Date(2027, 11, 30, 23, 59), jan), 'full')
+})
+
+test('a body-first draft remains untitled, and adding a title preserves the entire body', async () => {
+  const { book, records } = fixture()
+  book.change({ body: ' \n  ' })
+  await book.save()
+  assert.equal(records.size, 0)
+  const body = '第一次记录\n第二行'
+  book.change({ body })
+  await book.save()
+  assert.equal(records.get('note:a').title, '')
+  assert.equal(noteSummary(book.current).title, '第一次记录')
+  book.change({ title: '补写的标题' })
+  await book.save()
+  assert.equal(records.get('note:a').body, body)
+  assert.equal(noteSummary(book.current).summary, '第一次记录 第二行')
 })
 
 test('search shows matching text beyond the ordinary preview, preserving case and literal matches', () => {

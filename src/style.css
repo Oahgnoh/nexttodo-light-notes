@@ -56,6 +56,7 @@ nt-row[aria-current]::before {
   width: 3px; height: 24px; border-radius: 2px; background: var(--nt-primary); pointer-events: none;
 }
 .line { display: flex; align-items: center; gap: var(--gap); padding-top: 5px; }
+nt-row[data-compact] .line { padding-top: 0; }
 .line strong, .snippet { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .line strong { flex: 1; min-width: 0; font-weight: 600; }
 .line time { flex: none; white-space: nowrap; font-size: 12px; font-variant-numeric: tabular-nums; color: var(--nt-text-variant); }
@@ -79,7 +80,7 @@ nt-row[aria-current] :is(time, .snippet) { color: var(--nt-on-selection); opacit
   fill: color-mix(in srgb, var(--nt-color-yellow) 60%, var(--nt-color-amber));
   filter: brightness(1.17);
 }
-:is(#star, #heading, #preview, #noText):focus-visible { outline: 2px solid var(--nt-primary); outline-offset: -2px; }
+:is(#star, #heading, #addTitle, #preview, #noText):focus-visible { outline: 2px solid var(--nt-primary); outline-offset: -2px; }
 :is(#preview, #noText)[data-pointer-focus]:focus { outline: none; }
 @media (hover: hover) { #star:hover svg { transform: scale(1.08); } }
 @media (prefers-reduced-motion: no-preference) {
@@ -97,10 +98,19 @@ header { padding: 10px var(--nt-space) 14px; border-bottom: .5px solid var(--nt-
   font: var(--nt-title-weight) 1.5rem/1.35 var(--nt-title-font); letter-spacing: var(--nt-title-tracking);
   overflow-wrap: anywhere; user-select: text; -webkit-user-select: text;
 }
+#addTitle {
+  display: flex; align-items: center; gap: 4px; min-height: 44px; margin-right: auto; padding: 0 8px 0 0;
+  color: var(--nt-text-variant); background: none; font-size: 14px; font-weight: 500;
+}
+@media (hover: hover) { #addTitle:hover { color: var(--nt-primary); } }
 .meta { margin-top: 2px; display: flex; align-items: baseline; gap: 2px 12px; flex-wrap: wrap; font-size: 12px; color: var(--nt-text-variant); font-variant-numeric: tabular-nums; }
 .meta > span { white-space: nowrap; }
+#count, #status { opacity: .8; }
 #status { margin-left: auto; }
-#problem:not([hidden]) + #page #status { color: var(--nt-error); }
+#status[data-saved] { animation: quiet-save .25s ease 1.6s forwards; }
+@keyframes quiet-save { to { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { #status[data-saved] { animation-duration: 0s; } }
+#problem:not([hidden]) + #page #status { color: var(--nt-error); opacity: 1; }
 @media (max-width: 374px) { #date { flex-basis: 100%; } }
 #heading, #preview, #preview nt-markdown { cursor: text; }
 #preview { padding: 14px var(--nt-space); overflow-x: auto; font-size: 15px; }
