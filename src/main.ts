@@ -17,6 +17,7 @@ const results = byId('results')
 const star = byId('star')
 const libraryMore = byId('libraryMore')
 const capacityInfo = byId('capacityInfo')
+const capacityMeter = byId('capacityMeter')
 const undo = byId('undo')
 const exportReady = byId<HTMLDialogElement>('exportReady')
 const backupFallback = byId<HTMLTextAreaElement>('backupFallback')
@@ -49,6 +50,8 @@ function setText(el: Element, text: string) {
 
 function enter(el: HTMLElement, x: number) {
   if (reduced.matches || !el.animate) return
+  // A second selection should take over, not continue a previous slide.
+  for (const animation of el.getAnimations()) animation.cancel()
   el.animate([{ transform: `translateX(${x}px)`, opacity: .84 }, { transform: 'none', opacity: 1 }],
     { duration: 190, easing: 'cubic-bezier(.2,.75,.25,1)' })
 }
@@ -77,25 +80,37 @@ function translate() {
   label(byId('emptyMore'), libraryMore.title)
   query.placeholder = tr('搜索笔记', 'Search notes')
   query.setAttribute('aria-label', query.placeholder)
+  label(byId('clearQuery'), tr('清空搜索', 'Clear search'))
   title.placeholder = tr('标题（可选）', 'Title (optional)')
   title.setAttribute('aria-label', title.placeholder)
   editor.setAttribute('placeholder', tr('写点什么… 支持 Markdown', 'Start writing… Markdown supported'))
   editor.setAttribute('aria-label', tr('正文', 'Note text'))
   heading.setAttribute('aria-description', tr('按回车编辑标题', 'Press Enter to edit the title'))
   preview.setAttribute('aria-label', tr('正文，按回车编辑', 'Note text, press Enter to edit'))
-  setText(zipButton, tr('保存 ZIP', 'Save ZIP'))
-  setText(copyButton, tr('复制合并 Markdown', 'Copy merged Markdown'))
-  setText(byId('exportClose'), tr('关闭', 'Close'))
-  setText(byId('capacityClose'), tr('关闭', 'Close'))
+  setText(byId('zipLabel'), tr('保存 ZIP', 'Save ZIP'))
+  setText(byId('copyLabel'), tr('复制合并 Markdown', 'Copy merged Markdown'))
+  setText(byId('preparing'), tr('正在准备备份…', 'Preparing backup…'))
+  setText(byId('capacityLabel'), tr('估算占用', 'Estimated use'))
+  setText(byId('capacityHint'), tr('空间即将用满，请尽快备份。', 'Almost full. Back up your notes soon.'))
+  label(byId('exportClose'), tr('关闭', 'Close'))
+  label(byId('capacityClose'), tr('关闭容量提示', 'Close storage notice'))
   if (!capacityInfo.hidden) updateCapacityInfo()
 }
 
-const formatBytes = (bytes: number) => `${bytes.toLocaleString()} / ${STORAGE_LIMIT.toLocaleString()} B`
 function updateCapacityInfo() {
   const bytes = book.estimateBytes()
   const level = capacityLevel(bytes)
-  const warning = level === 'critical' ? tr('接近上限，请尽快备份。', 'Almost full. Back up soon. ') : ''
-  setText(byId('capacityText'), `${warning}${tr('已保存数据估算占用', 'Estimated saved data')}: ${formatBytes(bytes)} (${Math.floor(bytes / STORAGE_LIMIT * 100)}%)`)
+  const percent = Math.min(100, bytes / STORAGE_LIMIT * 100)
+  const amount = bytes < 1024 ? `${bytes} B` : `${Math.floor(bytes / 1024 * 10) / 10} KB`
+  setText(byId('capacityAmount'), `${amount} / 1 MB`)
+  setText(byId('capacityPercent'), percent > 0 && percent < 1 ? '<1%' : `${Math.floor(percent)}%`)
+  const exact = `${bytes.toLocaleString()} / ${STORAGE_LIMIT.toLocaleString()} B`
+  capacityMeter.setAttribute('aria-valuemax', String(STORAGE_LIMIT))
+  capacityMeter.setAttribute('aria-valuenow', String(Math.min(bytes, STORAGE_LIMIT)))
+  capacityMeter.setAttribute('aria-valuetext', exact)
+  capacityInfo.title = exact
+  capacityMeter.style.setProperty('--used', `${percent}%`)
+  byId('capacityWarning').hidden = level !== 'critical'
   capacityInfo.dataset.level = level
   return level
 }
@@ -110,6 +125,14 @@ function announceCapacity() {
   else if (level === 'warning') void nt.ui.toast(tr('存储空间已使用至少 80%（估算）。', 'Storage is at least 80% full (estimate).'))
 }
 
+function icon(name: string) {
+  const el = document.createElement('nt-icon')
+  el.setAttribute('name', name)
+  el.setAttribute('size', '17')
+  el.setAttribute('aria-hidden', 'true')
+  return el
+}
+
 // Each action owns its ID and timer. A failed or slow restore must outlive the timeout.
 function showUndo(note: Note) {
   const item = document.createElement('div')
@@ -118,8 +141,11 @@ function showUndo(note: Note) {
   const message = document.createElement('span')
   const button = document.createElement('button')
   const name = nameOf(note)
-  message.textContent = `${tr('已删除笔记', 'Note deleted')} · ${name}`
-  button.textContent = tr('撤销', 'Undo')
+  const nameText = document.createElement('strong')
+  nameText.textContent = name
+  message.append(tr('已删除笔记', 'Note deleted'), ' · ', nameText)
+  message.title = name
+  button.append(icon('undo-2'), tr('撤销', 'Undo'))
   label(button, tr(`撤销删除：${name}`, `Undo deletion: ${name}`))
   item.append(message, button)
   undo.prepend(item)
@@ -129,19 +155,24 @@ function showUndo(note: Note) {
     item.remove()
     undo.hidden = !undo.childElementCount
   }
-  const timer = window.setTimeout(close, 5000)
+  const duration = 5000
+  item.style.setProperty('--duration', `${duration}ms`)
+  const timer = window.setTimeout(close, duration)
   button.onclick = async () => {
     if (!item.isConnected || button.disabled || busy || menuOpen) return
     clearTimeout(timer)
     button.disabled = true
+    item.classList.add('restoring')
     try {
       await book.restore(note)
     } catch (e) {
+      item.classList.remove('restoring')
       message.textContent = e instanceof Error && e.message === 'restore_conflict'
         ? tr('同步冲突，未覆盖已有笔记。请复制下方内容。', 'Sync conflict. Copy the text below to keep it.')
         : tr('恢复失败，请重试或复制下方内容。', 'Restore failed. Retry or copy the text below.')
       button.disabled = false
       button.textContent = tr('重试', 'Retry')
+      label(button, tr(`重试恢复：${name}`, `Retry restoring: ${name}`))
       if (item.classList.contains('failed')) return
       item.classList.add('failed')
       const text = document.createElement('textarea')
@@ -174,8 +205,12 @@ async function copyText(text: string) {
 
 function showBackup(backup: { blob: Blob; merged: string; count: number } | string, instruction = manualCopy()) {
   const message = byId('exportText')
+  const feedback = (text: string, state = '') => {
+    message.dataset.state = state
+    setText(message, text)
+  }
   const showText = (value: string) => {
-    setText(message, instruction)
+    feedback(instruction, 'error')
     backupFallback.value = value
     backupFallback.hidden = false
     backupFallback.focus()
@@ -191,22 +226,25 @@ function showBackup(backup: { blob: Blob; merged: string; count: number } | stri
   }
   const cleanup = exportReady.onclose
   const canSave = typeof nt.files?.save === 'function'
+  setText(byId('exportTitle'), typeof backup === 'string' ? tr('保留笔记内容', 'Keep note text') : tr('导出全部笔记', 'Export all notes'))
   zipButton.hidden = typeof backup === 'string' || !canSave
   copyButton.hidden = typeof backup === 'string'
   zipButton.disabled = copyButton.disabled = false
   exportReady.showModal()
   if (typeof backup === 'string') return showText(backup)
-  setText(message, tr(`已准备 ${backup.count} 篇笔记。`, `${backup.count} notes ready. `) + (canSave
-    ? tr('请选择保存或复制。', 'Choose save or copy.') : tr('此设备请复制合并 Markdown。', 'Copy merged Markdown on this device.')))
+  const count = tr(`共 ${backup.count} 篇笔记。`, `${backup.count} note${backup.count === 1 ? '' : 's'}. `)
+  feedback(count + (canSave
+    ? tr('ZIP 内每篇笔记单独保存为 Markdown 文件。', 'The ZIP includes a Markdown file for each note.')
+    : tr('此设备请复制合并 Markdown。', 'Copy merged Markdown on this device.')))
   zipButton.onclick = async () => {
     if (zipButton.disabled) return
     zipButton.disabled = true
     try {
       // The host needs a fresh user gesture. Cancellation can also resolve normally.
       await nt.files.save(backup.blob, 'light-notes-backup.zip')
-      if (exportReady.onclose === cleanup) setText(message, tr('已发起保存，请检查目标位置。', 'Save requested. Check the destination.'))
+      if (exportReady.onclose === cleanup) feedback(tr('已发起保存，请检查目标位置。', 'Save requested. Check the destination.'))
     } catch {
-      if (exportReady.onclose === cleanup) setText(message, tr('保存失败，请重试或复制合并 Markdown。', 'Save failed. Retry or copy merged Markdown.'))
+      if (exportReady.onclose === cleanup) feedback(tr('保存失败，请重试或复制合并 Markdown。', 'Save failed. Retry or copy merged Markdown.'), 'error')
     } finally { if (exportReady.onclose === cleanup) zipButton.disabled = false }
   }
   copyButton.onclick = async () => {
@@ -214,7 +252,7 @@ function showBackup(backup: { blob: Blob; merged: string; count: number } | stri
     const copied = await copyText(backup.merged)
     if (exportReady.onclose !== cleanup) return
     copyButton.disabled = false
-    if (copied) setText(message, tr('合并 Markdown 已复制', 'Merged Markdown copied'))
+    if (copied) feedback(tr('合并 Markdown 已复制', 'Merged Markdown copied'), 'copied')
     else showText(backup.merged)
   }
 }
@@ -223,6 +261,8 @@ async function prepareExport() {
   if (busy) return
   busy = true
   byId('app').inert = true
+  const progress = byId('preparing')
+  const delay = window.setTimeout(() => { progress.hidden = false }, 200)
   try {
     if (!(await flush())) return
     const notes = await book.snapshot()
@@ -231,7 +271,12 @@ async function prepareExport() {
     await nt.ui.toast(e instanceof Error && e.message === 'storage_changed'
       ? tr('笔记在读取时发生变化，请稍后重试。', 'Notes changed while reading. Try again.')
       : tr('备份读取失败，未生成文件。', 'Backup read failed; no file was generated.'))
-  } finally { byId('app').inert = false; busy = false }
+  } finally {
+    clearTimeout(delay)
+    progress.hidden = true
+    byId('app').inert = false
+    busy = false
+  }
 }
 
 function newRow(id: string) {
@@ -572,18 +617,22 @@ async function removeNote(note: Note, discard: boolean) {
   finally { byId('app').inert = false; busy = false }
 }
 
+const actionIcons: Record<string, string> = {
+  copy: 'copy', star: 'star', discard: 'undo-2', delete: 'trash-2', capacity: 'info', export: 'download',
+}
+
 // nt.ui.choose only accepts plain labels, so it cannot mark the destructive item.
 async function chooseAction(choices: { value: string; label: string }[], at: HTMLElement) {
   const popup = document.createElement('dialog')
   popup.className = 'note-actions'
-  popup.setAttribute('aria-label', at.title)
+  popup.setAttribute('aria-label', at.title || tr('笔记操作', 'Note actions'))
   const menu = document.createElement('div')
   menu.setAttribute('role', 'menu')
   const buttons = choices.map(({ value, label }) => {
     const button = document.createElement('button')
     button.type = 'button'
     button.value = value
-    button.textContent = label
+    button.append(icon(actionIcons[value]), label)
     button.setAttribute('role', 'menuitem')
     return button
   })
@@ -595,7 +644,10 @@ async function chooseAction(choices: { value: string; label: string }[], at: HTM
   popup.onclick = e => {
     if (e.detail && pressed !== e.target) return
     if (e.target === popup) popup.close()
-    else if (e.target instanceof HTMLButtonElement) popup.close(e.target.value)
+    else if (e.target instanceof Element) {
+      const button = e.target.closest('button')
+      if (button) popup.close(button.value)
+    }
   }
   popup.onkeydown = e => {
     const i = buttons.indexOf(document.activeElement as HTMLButtonElement)
@@ -609,8 +661,11 @@ async function chooseAction(choices: { value: string; label: string }[], at: HTM
   const position = () => {
     const r = at.getBoundingClientRect()
     const { offsetWidth: width, offsetHeight: height } = popup
-    const x = at === byId('more') || at === libraryMore ? r.right - width : r.left
-    const y = r.bottom + 4 + height <= innerHeight - 8 ? r.bottom + 4 : r.top - height - 4
+    const right = at.classList.contains('icon-button')
+    const below = r.bottom + 4 + height <= innerHeight - 8
+    const x = right ? r.right - width : r.left
+    const y = below ? r.bottom + 4 : r.top - height - 4
+    popup.style.transformOrigin = `${right ? 'right' : 'left'} ${below ? 'top' : 'bottom'}`
     popup.style.left = `${Math.max(8, Math.min(x, innerWidth - width - 8))}px`
     popup.style.top = `${Math.max(8, Math.min(y, innerHeight - height - 8))}px`
   }
@@ -619,10 +674,12 @@ async function chooseAction(choices: { value: string; label: string }[], at: HTM
   try {
     popup.showModal()
     position()
+    at.setAttribute('aria-expanded', 'true')
     window.addEventListener('resize', position)
     await new Promise<void>(resolve => { popup.onclose = () => resolve() })
     return popup.returnValue
   } finally {
+    at.setAttribute('aria-expanded', 'false')
     window.removeEventListener('resize', position)
     popup.remove()
     off()
@@ -696,7 +753,16 @@ async function refresh() {
 }
 
 noteGestures(results, openNote, actions)
-query.oninput = () => { list(); results.scrollTop = 0 }
+function search() {
+  list()
+  results.scrollTop = 0
+}
+query.oninput = search
+byId('clearQuery').onclick = () => {
+  query.value = ''
+  query.focus({ preventScroll: true })
+  search()
+}
 byId('first').onclick = () => void (ready ? openNote() : refresh())
 byId('add').onclick = () => void openNote()
 byId('more').onclick = () => { if (book.current) void actions(book.current.id, byId('more')) }

@@ -11,13 +11,17 @@
       <section id="start" hidden>
         <nt-empty icon="book-open"><span id="welcome"></span><span slot="sub" id="intro"></span></nt-empty>
         <nt-button id="first"><nt-icon name="plus" size="18"></nt-icon><span id="create"></span></nt-button>
-        <nt-button variant="text" id="emptyMore" aria-haspopup="menu" hidden><nt-icon name="ellipsis"></nt-icon></nt-button>
+        <button type="button" class="icon-button" id="emptyMore" aria-haspopup="menu" hidden><nt-icon name="ellipsis"></nt-icon></button>
       </section>
       <aside id="library" hidden>
         <div class="bar">
-          <label class="search"><nt-icon name="search" size="18"></nt-icon><input id="query" type="search" autocomplete="off" /></label>
+          <div class="search">
+            <nt-icon name="search" size="18" aria-hidden="true"></nt-icon>
+            <input id="query" type="search" autocomplete="off" />
+            <button type="button" class="icon-button" id="clearQuery"><nt-icon name="x" size="16" aria-hidden="true"></nt-icon></button>
+          </div>
           <nt-button id="add"><nt-icon name="plus" size="18"></nt-icon><span id="new"></span></nt-button>
-          <nt-button variant="text" id="libraryMore" aria-haspopup="menu"><nt-icon name="ellipsis"></nt-icon></nt-button>
+          <button type="button" class="icon-button" id="libraryMore" aria-haspopup="menu"><nt-icon name="ellipsis"></nt-icon></button>
         </div>
         <div id="results" class="scroll">
           <nt-card id="stars" hidden></nt-card>
@@ -26,7 +30,7 @@
         </div>
       </aside>
       <article id="detail" hidden>
-        <div id="problem" role="alert" hidden><span id="reason"></span><nt-button variant="text" id="retry"></nt-button></div>
+        <div id="problem" role="alert" hidden><nt-icon name="triangle-alert" size="17" aria-hidden="true"></nt-icon><span id="reason"></span><nt-button variant="text" id="retry"></nt-button></div>
         <div id="page" class="scroll">
           <nt-card>
             <header>
@@ -34,12 +38,12 @@
                 <input id="title" type="text" autocomplete="off" />
                 <h1 id="heading" tabindex="0" hidden></h1>
                 <button type="button" id="addTitle" hidden><nt-icon name="plus" size="16"></nt-icon><span id="addTitleLabel"></span></button>
-                <button type="button" id="star" aria-pressed="false">
+                <button type="button" class="icon-button" id="star" aria-pressed="false">
                   <svg viewBox="0 0 24 24" width="22" height="22" stroke-linejoin="round" aria-hidden="true">
                     <path d="m12 2.5 3 6.1 6.8 1-4.9 4.8 1.1 6.8-6-3.2-6 3.2 1.1-6.8-4.9-4.8 6.8-1Z" />
                   </svg>
                 </button>
-                <nt-button variant="text" id="more" aria-haspopup="menu"><nt-icon name="ellipsis"></nt-icon></nt-button>
+                <button type="button" class="icon-button" id="more" aria-haspopup="menu"><nt-icon name="ellipsis"></nt-icon></button>
               </div>
               <div class="meta"><span id="date"></span><span id="count"></span><span id="status" role="status"></span></div>
             </header>
@@ -53,15 +57,25 @@
       </article>
     </main>
     <div id="capacityInfo" class="capacity-info" role="status" hidden>
-      <span id="capacityText"></span><button id="capacityClose" type="button"></button>
+      <div class="usage">
+        <div id="capacityText"><span id="capacityLabel"></span><span id="capacityAmount"></span><strong id="capacityPercent"></strong></div>
+        <div id="capacityMeter" role="meter" aria-labelledby="capacityLabel" aria-valuemin="0"><div></div></div>
+        <div id="capacityWarning" hidden><nt-icon name="triangle-alert" size="15" aria-hidden="true"></nt-icon><span id="capacityHint"></span></div>
+      </div>
+      <button id="capacityClose" class="icon-button" type="button"><nt-icon name="x" size="18"></nt-icon></button>
     </div>
     <div id="undo" aria-live="polite" hidden></div>
-    <dialog id="exportReady" aria-labelledby="exportText">
+    <div id="preparing" role="status" hidden></div>
+    <dialog id="exportReady" aria-labelledby="exportTitle" aria-describedby="exportText">
+      <div class="export-head">
+        <nt-icon name="file-text" size="20" aria-hidden="true"></nt-icon>
+        <h2 id="exportTitle"></h2>
+        <button id="exportClose" class="icon-button" type="button"><nt-icon name="x" size="18"></nt-icon></button>
+      </div>
       <p id="exportText" role="status"></p>
       <textarea id="backupFallback" aria-labelledby="exportText" readonly hidden></textarea>
-      <button id="saveZip" type="button"></button>
-      <button id="copyBackup" type="button"></button>
-      <button id="exportClose" type="button"></button>
+      <button id="saveZip" class="export-action" type="button"><nt-icon name="download" size="17" aria-hidden="true"></nt-icon><span id="zipLabel"></span></button>
+      <button id="copyBackup" class="export-action" type="button"><nt-icon name="copy" size="16" aria-hidden="true"></nt-icon><span id="copyLabel"></span></button>
     </dialog>
     <script type="module" src="/src/main.ts"></script>
   </body>
