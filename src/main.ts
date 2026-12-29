@@ -431,7 +431,7 @@ function render() {
   byId('app').hidden = false
   byId('app').classList.toggle('split', split && !empty)
   byId('start').hidden = !empty
-  byId('emptyMore').hidden = !ready
+  byId('emptyMore').hidden = !ready || !empty
   byId('library').hidden = empty || (!split && !!book.current)
   byId('detail').hidden = !book.current
   // The host renders Markdown asynchronously. Drop the previous article while
