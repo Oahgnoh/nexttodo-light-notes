@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { crc32 } from 'node:zlib'
-import { Notebook, ordered, snippet, noteSummary, listDateKind, utf8Bytes, noteStorageBytes, storageBytes, capacityLevel, STORAGE_LIMIT, exportEntries, mergedExport, zipEntries } from '../src/notes.ts'
+import { Notebook, ordered, snippet, noteSummary, listDateKind, utf8Bytes, noteStorageBytes, storageBytes, capacityLevel, STORAGE_LIMIT, exportEntries, mergedExport, zipEntries, quickNote } from '../src/notes.ts'
 
 const sample = (id, body = '') => ({ id, title: '', body, starred: false, updated: 1 })
 function fixture() {
@@ -28,6 +28,18 @@ test('a blank draft creates no record; each note has its own private key', async
   await reloaded.refresh()
   assert.deepEqual([...records.keys()], ['note:a'])
   assert.equal(reloaded.saved.get('a').body, '# Day 1\n- [ ] 新街口')
+})
+
+test('quick notes keep body whitespace, trim an optional title and reject whitespace-only drafts', () => {
+  assert.equal(quickNote('a', '  ', ' \n\t', 10), undefined)
+  const body = '\n  第一行\n- [ ] 待办  \n'
+  assert.deepEqual(quickNote('a', '  临时标题  ', body, 10), {
+    id: 'a', title: '临时标题', body, starred: false, updated: 10,
+  })
+  assert.deepEqual(quickNote('b', '只有标题', '', 11), {
+    id: 'b', title: '只有标题', body: '', starred: false, updated: 11,
+  })
+  assert.equal(quickNote('c', '', '很长'.repeat(50000), 12).body.length, 100000)
 })
 
 test('search title and body, with starred notes first, then newest first', () => {

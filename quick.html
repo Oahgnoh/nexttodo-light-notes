@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="zh">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>快速记笔记</title>
+    <link rel="stylesheet" href="/src/quick.css" />
+  </head>
+  <body>
+    <main class="quick">
+      <label class="field title-field" for="quickTitle">
+        <span id="titleLabel">标题（可选）</span>
+        <input id="quickTitle" type="text" autocomplete="off" />
+      </label>
+      <label class="field body-field" for="quickBody">
+        <span id="bodyLabel">正文</span>
+        <textarea id="quickBody" spellcheck="false"></textarea>
+      </label>
+      <div class="footer">
+        <p id="quickStatus" role="status" aria-live="polite"></p>
+        <div class="actions">
+          <button id="copyNote" type="button" hidden></button>
+          <button id="saveNote" type="button" disabled></button>
+        </div>
+      </div>
+      <label class="manual" id="manualCopy" hidden>
+        <span id="manualLabel"></span>
+        <textarea id="fallback" readonly></textarea>
+      </label>
+    </main>
+    <script type="module" src="/src/quick.ts"></script>
+  </body>
+</html>

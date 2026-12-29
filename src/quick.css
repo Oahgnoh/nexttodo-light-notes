@@ -1,0 +1,36 @@
+[hidden] { display: none !important; }
+html { min-height: 100%; background: var(--nt-surface); }
+body { min-width: 0; color: var(--nt-text); background: var(--nt-surface); overflow-x: hidden; }
+.quick {
+  display: flex; flex-direction: column; gap: 10px; min-height: 100vh; width: 100%; max-width: 680px; margin: auto;
+  padding: 12px max(12px, var(--nt-card-margin)) 16px;
+}
+.field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.field > span, .manual > span { color: var(--nt-text-variant); font-size: 13px; font-weight: 600; }
+.field input, .field textarea, .manual textarea {
+  width: 100%; max-width: 100%; min-width: 0; border: 1px solid var(--nt-outline-variant);
+  border-radius: var(--nt-radius-small); background: var(--nt-surface-high); color: var(--nt-text); font: inherit;
+}
+.field input { min-height: 44px; height: 44px; padding-inline: 12px; }
+.field textarea { min-height: 144px; height: 30vh; max-height: 240px; padding: 10px 12px; resize: vertical; line-height: 1.6; }
+.field :is(input, textarea):focus { border-color: var(--nt-primary); }
+.field input::placeholder, .field textarea::placeholder { color: var(--nt-text-variant); opacity: .7; }
+.footer { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; min-width: 0; }
+#quickStatus { flex: 1 1 130px; min-width: 0; margin: 0; color: var(--nt-text-variant); font-size: 13px; overflow-wrap: anywhere; }
+#quickStatus[data-state="error"] { color: var(--nt-error); }
+#quickStatus[data-state="saved"] { color: var(--nt-success); }
+.actions { display: flex; justify-content: flex-end; gap: 8px; margin-left: auto; }
+.actions button {
+  display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 18px;
+  border: 0; border-radius: var(--nt-radius-button); white-space: nowrap;
+}
+#saveNote { background: var(--nt-primary); color: var(--nt-on-primary); }
+#copyNote { background: var(--nt-surface-high); color: var(--nt-primary); }
+.actions button:disabled { opacity: .45; }
+.actions button:focus-visible, .manual textarea:focus { outline: 2px solid var(--nt-primary); outline-offset: 2px; }
+.manual { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.manual textarea { min-height: 92px; max-height: 190px; padding: 8px 10px; resize: vertical; font-size: 14px; }
+@media (prefers-reduced-motion: no-preference) {
+  .actions button, .field :is(input, textarea) { transition: color .16s ease, background-color .16s ease, border-color .16s ease, transform .12s ease; }
+  .actions button:not(:disabled):active { transform: scale(.96); }
+}

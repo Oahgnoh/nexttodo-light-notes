@@ -1,0 +1,2 @@
+minimumReleaseAgeExclude:
+  - '@nexttodo/plugin@1.10.0'

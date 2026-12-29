@@ -9,6 +9,7 @@ Keep Markdown notes, reading highlights and checklists inside NextTodo. Text onl
 3. Star a note to keep it at the top. Search matches both titles and text. On your phone use the system back button or gesture to return to the list.
 4. Long-press or right-click a note to copy Markdown, star or unstar it, or delete it after confirmation. Discarding unsaved changes keeps the saved version.
 5. From the list’s … menu choose Export all notes, then Save ZIP. Each Markdown file starts with a comment containing the original title, modification time (Unix milliseconds) and star. Check the destination after saving. If saving is unavailable, choose Copy merged Markdown and paste it elsewhere. For long backups, copy manually from the text box.
+6. Long-press the NextTodo app icon or right-click its tray or menu bar icon and choose **Quick note**. On Android you can also drag it to your home screen; on iPhone and iPad, NextTodo opens first. The icon menu is not available on HarmonyOS or the web. Start with the body and add a title if you like. Tap **Save** or press Ctrl/⌘ + Enter. The window closes after the note is saved; the shortcut does not autosave. If saving fails, the text stays in the window so you can retry or copy it. Requires NextTodo with plugin API 1.10.
 
 ## FAQ
 

@@ -2,12 +2,13 @@
   "name": { "zh": "轻记", "en": "Light Notes" },
   "description": { "zh": "随手写下 Markdown 笔记，搜索、星标和勾选清单。", "en": "Write, search and star Markdown notes with interactive checklists." },
   "author": { "name": "Oahgnoh" },
-  "version": "1.4.2",
-  "api": "1.5",
+  "version": "1.5.0",
+  "api": "1.10",
   "categories": ["tool"],
   "icon": "icon.svg",
   "screens": ["phone", "computer"],
   "screenshots": ["note.webp"],
   "permissions": [],
-  "pages": [{ "id": "notes", "title": { "zh": "轻记", "en": "Light Notes" }, "icon": "icon.svg", "file": "index.html" }]
+  "pages": [{ "id": "notes", "title": { "zh": "轻记", "en": "Light Notes" }, "icon": "icon.svg", "file": "index.html" }],
+  "shortcuts": [{ "id": "quick", "title": { "zh": "快速记笔记", "en": "Quick note" }, "icon": "icon.svg", "file": "quick.html" }]
 }

@@ -45,6 +45,13 @@ export function noteMarkdown(note: Note) {
   return note.title.trim() ? `# ${note.title}\n\n${note.body}` : note.body
 }
 
+/** A quick note has no file side effects; its body is stored exactly as written. */
+export function quickNote(id: string, title: string, body: string, updated = Date.now()): Note | undefined {
+  const heading = title.trim()
+  if (!heading && !body.trim()) return
+  return { id, title: heading, body, starred: false, updated }
+}
+
 export function exportEntries(notes: Iterable<Note>): ExportEntry[] {
   const orderedNotes = Array.from(notes).sort((a, b) => b.updated - a.updated || a.id.localeCompare(b.id))
   if (!orderedNotes.length) return [{ name: 'README.md', data: '# Light Notes backup\n\nNo notes were stored.\n' }]
