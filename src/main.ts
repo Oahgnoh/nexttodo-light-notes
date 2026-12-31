@@ -9,7 +9,6 @@ const editor = byId<HTMLElement & { value: string }>('editor')
 // NextTodo 1.9.1528 adds the formatting buttons with API 1.11; older hosts have no nt.format.toggle.
 const canFormat = typeof (nt.format as { toggle?: unknown }).toggle === 'function'
 const allTools = 'check bullet number outdent indent bold mark strike italic underline'
-const formatFirst = 'bold mark strike italic underline check bullet number outdent indent'
 editor.setAttribute('tools', canFormat ? `${allTools} | undo done` : 'check bullet number outdent indent | undo done')
 const preview = byId('preview')
 const markdown = preview.querySelector('nt-markdown')!
@@ -342,8 +341,8 @@ function updateTools() {
   const slots = Math.floor((width - 82) / (finePointer.matches ? 32 : 44))
   const left = slots >= 6 ? 'check bullet number outdent indent'
     : slots >= 4 ? 'check bullet number' : slots >= 3 ? 'check bullet' : slots >= 2 ? 'check' : ''
-  // On hosts with the formatting buttons, keep them in view first when the native row has to scroll.
-  const tools = canFormat ? (slots >= 11 ? `${allTools} | undo done` : `${formatFirst} undo | done`) : slots >= 1 ? `${left} | undo done` : '| done'
+  // Keep the host's own order so familiar tools stay where users expect; the native row scrolls when narrow.
+  const tools = canFormat ? `${allTools} | undo done` : slots >= 1 ? `${left} | undo done` : '| done'
   // Rebuild just the native tools when the host changes language, not its undo stack.
   if (editor.getAttribute('tools') !== tools || editor.lang !== nt.context.language) {
     editor.lang = nt.context.language
