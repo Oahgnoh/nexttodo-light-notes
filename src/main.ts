@@ -34,6 +34,9 @@ const label = (el: HTMLElement, text: string) => {
 }
 const untitled = () => tr('未命名笔记', 'Untitled note')
 const nameOf = (n: Note) => noteSummary(n).title || untitled()
+type FilterOption = { id?: string; name: string; color: Color; count: number }
+const maxVisibleFilters = 6
+const recentFilterLimit = 5
 let ready = false
 let editing = false
 let busy = false
@@ -46,6 +49,9 @@ let listScroll = 0
 let menuOpen = false
 let tagsOpen = false
 let selectedTag: string | undefined
+let recentTags: string[] = []
+let filterOptions: FilterOption[] = []
+let filterTrigger: HTMLButtonElement | undefined
 let startupItem = nt.context.item
 let smallDate: Intl.DateTimeFormat, clock: Intl.DateTimeFormat, fullDate: Intl.DateTimeFormat
 let capacityNotice: CapacityLevel = 'ok'
@@ -139,6 +145,7 @@ async function showRecovery(text: string) {
 }
 
 function filterBy(id?: string) {
+  if (id !== undefined) recentTags = [id, ...recentTags.filter(other => other !== id)].slice(0, recentFilterLimit)
   selectedTag = id
   listScroll = 0
   if (!wide.matches && book.current) void back()
@@ -146,23 +153,37 @@ function filterBy(id?: string) {
 }
 
 function showFilters(index: ReturnType<typeof tagIndex>) {
-  if (!index.sorted.length || (selectedTag && !index.byId.has(selectedTag))) selectedTag = undefined
+  if (!index.sorted.length || (selectedTag !== undefined && (selectedTag === '' ? !index.counts.get('') : !index.byId.has(selectedTag)))) selectedTag = undefined
   const animate = !reduced.matches && !filters.hidden
   filters.hidden = !index.sorted.length
-  const chips = new Map(Array.from(filters.querySelectorAll('button'), chip => [chip.dataset.tag, chip]))
-  const options: { id?: string; name: string; color: Color }[] = [
-    { id: undefined, name: tr('全部', 'All'), color: 'default' },
-    ...index.sorted,
-    { id: '', name: tr('无标签', 'Untagged'), color: 'default' },
+  filterOptions = [
+    { id: undefined, name: tr('全部', 'All'), color: 'default', count: book.saved.size },
+    ...index.sorted.map(({ id, name, color }) => ({ id, name, color, count: index.counts.get(id)! })),
+    { id: '', name: tr('无标签', 'Untagged'), color: 'default', count: index.counts.get('')! },
   ]
+  const optionKey = (id: string | undefined) => id ?? '__all__'
+  const optionsById = new Map(filterOptions.map(option => [optionKey(option.id), option]))
+  const visible: FilterOption[] = []
+  const addVisible = (option: FilterOption | undefined) => {
+    if (option && !visible.some(other => optionKey(other.id) === optionKey(option.id))) visible.push(option)
+  }
+  addVisible(optionsById.get('__all__'))
+  addVisible(optionsById.get(optionKey(selectedTag)))
+  for (const id of recentTags) addVisible(optionsById.get(optionKey(id)))
+  for (const option of filterOptions) addVisible(option)
+  const shown = visible.slice(0, maxVisibleFilters + 1)
+  const hiddenCount = filterOptions.length - shown.length
+  const chips = new Map(Array.from(filters.querySelectorAll<HTMLButtonElement>('button.tag-pill[data-filter-id]'), chip => [chip.dataset.filterId!, chip]))
+  const more = filters.querySelector<HTMLButtonElement>('.tag-filter-more')
+  more?.remove()
   let reveal: Element | undefined
-  for (const [i, { id, name, color }] of options.entries()) {
-    const chip = chips.get(id) ?? document.createElement('button')
-    chips.delete(id)
+  for (const [i, { id, name, color, count }] of shown.entries()) {
+    const chip = chips.get(optionKey(id)) ?? document.createElement('button')
+    chips.delete(optionKey(id))
     if (!chip.firstChild) {
       chip.type = 'button'
       chip.className = 'tag-pill'
-      if (id !== undefined) chip.dataset.tag = id
+      chip.dataset.filterId = optionKey(id)
       const label = document.createElement('span')
       label.className = 'tag-name'
       chip.append(label)
@@ -170,7 +191,6 @@ function showFilters(index: ReturnType<typeof tagIndex>) {
     }
     if (chip.dataset.color !== color) paintTag(chip, color)
     setText(chip.firstElementChild!, name)
-    const count = id === undefined ? book.saved.size : index.counts.get(id)!
     chip.title = tr(`${name} · ${count} 篇笔记`, `${name} · ${count} ${count === 1 ? 'note' : 'notes'}`)
     chip.setAttribute('aria-label', chip.title)
     const on = id === selectedTag
@@ -179,7 +199,191 @@ function showFilters(index: ReturnType<typeof tagIndex>) {
     if (filters.children[i] !== chip) filters.insertBefore(chip, filters.children.item(i))
   }
   for (const old of chips.values()) old.remove()
+  if (hiddenCount > 0) {
+    const button = document.createElement('button')
+    button.type = 'button'
+    button.className = 'tag-filter-more'
+    button.append(icon('chevron-down'), document.createElement('span'), document.createElement('span'))
+    setText(button.children[1], tr('更多标签', 'More tags'))
+    setText(button.children[2], String(hiddenCount))
+    button.setAttribute('aria-haspopup', 'dialog')
+    button.setAttribute('aria-expanded', 'false')
+    label(button, tr(`更多标签，${hiddenCount} 个`, `More tags, ${hiddenCount}`))
+    button.addEventListener('click', () => void openFilterMenu())
+    filters.append(button)
+    filterTrigger = button
+  } else filterTrigger = undefined
   reveal?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: animate ? 'smooth' : 'instant' })
+}
+
+async function openFilterMenu() {
+  const at = filterTrigger ?? filters.querySelector<HTMLButtonElement>('.tag-filter-more')
+  if (menuOpen || tagsOpen || busy || !at || !filterOptions.length) return
+  const anchor = at
+  menuOpen = true
+  const popup = document.createElement('dialog')
+  popup.className = 'tag-filter-menu'
+  popup.id = 'tagFilterMenu'
+  const title = document.createElement('h2')
+  title.className = 'tag-filter-title'
+  title.id = 'tagFilterTitle'
+  title.textContent = tr('选择标签', 'Choose a tag')
+  popup.setAttribute('aria-labelledby', title.id)
+  popup.setAttribute('aria-modal', 'true')
+  anchor.setAttribute('aria-controls', popup.id)
+
+  const field = document.createElement('div')
+  field.className = 'tag-filter-search'
+  const searchInput = document.createElement('input')
+  searchInput.type = 'search'
+  searchInput.className = 'tag-filter-input'
+  searchInput.placeholder = tr('搜索标签…', 'Search tags…')
+  searchInput.setAttribute('aria-label', searchInput.placeholder)
+  searchInput.autocomplete = 'off'
+  searchInput.spellcheck = false
+  const clear = document.createElement('button')
+  clear.type = 'button'
+  clear.className = 'icon-button tag-filter-clear'
+  clear.append(icon('x'))
+  label(clear, tr('清空标签搜索', 'Clear tag search'))
+  field.append(icon('search'), searchInput, clear)
+
+  const status = document.createElement('p')
+  status.className = 'tag-filter-status'
+  status.setAttribute('role', 'status')
+  const list = document.createElement('div')
+  list.className = 'tag-filter-options'
+  list.setAttribute('role', 'group')
+  list.setAttribute('aria-label', tr('标签选项', 'Tag options'))
+  popup.append(title, field, status, list)
+
+  const optionKey = (id: string | undefined) => id ?? '__all__'
+  const find = (id: string | undefined) => filterOptions.find(option => optionKey(option.id) === optionKey(id))
+  const recent = () => recentTags.map(id => find(id)).filter((option): option is FilterOption => !!option)
+  let rows: HTMLButtonElement[] = []
+
+  function choose(option: FilterOption) {
+    filterBy(selectedTag === option.id ? undefined : option.id)
+    popup.close()
+  }
+
+  function draw() {
+    const key = searchInput.value.trim().toLocaleLowerCase()
+    const matches = (option: FilterOption) => !key || option.name.toLocaleLowerCase().includes(key)
+    const recentOptions = recent().filter(matches)
+    const allOptions = filterOptions.filter(matches)
+    const groups = [
+      ...(recentOptions.length ? [{ title: tr('最近使用', 'Recently used'), options: recentOptions }] : []),
+      { title: tr('全部标签', 'All tags'), options: allOptions },
+    ]
+    rows = []
+    const content: Element[] = []
+    for (const group of groups) {
+      if (!group.options.length) continue
+      const heading = document.createElement('h3')
+      heading.className = 'tag-filter-group-title'
+      heading.textContent = group.title
+      content.push(heading)
+      for (const option of group.options) {
+        const row = document.createElement('button')
+        row.type = 'button'
+        row.className = 'tag-filter-option'
+        const on = option.id === selectedTag
+        row.setAttribute('aria-pressed', String(on))
+        const count = option.count
+        const countText = tr(`${count} 篇`, `${count} ${count === 1 ? 'note' : 'notes'}`)
+        const selectedText = on ? tr('，已选', ', selected') : ''
+        row.setAttribute('aria-label', `${option.name} · ${countText}${selectedText}`)
+        const swatch = document.createElement('span')
+        swatch.className = 'tag-filter-swatch'
+        paintTag(swatch, option.color)
+        const name = document.createElement('span')
+        name.className = 'tag-filter-option-name'
+        name.textContent = option.name
+        const countEl = document.createElement('span')
+        countEl.className = 'tag-filter-option-count'
+        countEl.textContent = countText
+        const check = icon('check')
+        check.classList.add('tag-filter-check')
+        check.toggleAttribute('hidden', !on)
+        row.append(swatch, name, countEl, check)
+        row.onclick = () => choose(option)
+        row.onkeydown = e => {
+          if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return
+          e.preventDefault()
+          const i = rows.indexOf(row)
+          rows[(i + (e.key === 'ArrowDown' ? 1 : rows.length - 1)) % rows.length]?.focus()
+        }
+        rows.push(row)
+        content.push(row)
+      }
+    }
+    if (!rows.length) {
+      const empty = document.createElement('p')
+      empty.className = 'tag-filter-empty'
+      empty.textContent = tr('没有匹配的标签', 'No matching tags')
+      content.push(empty)
+    }
+    list.replaceChildren(...content)
+    status.textContent = key ? tr(`找到 ${rows.length} 个标签`, `${rows.length} tags found`) : ''
+    clear.hidden = !searchInput.value
+  }
+
+  function position() {
+    if (!popup.open) return
+    const vv = window.visualViewport
+    const left = vv?.offsetLeft ?? 0
+    const top = vv?.offsetTop ?? 0
+    const width = vv?.width ?? innerWidth
+    const height = vv?.height ?? innerHeight
+    const r = anchor.getBoundingClientRect()
+    const spaceBelow = Math.max(0, top + height - 8 - (r.bottom + 4))
+    const spaceAbove = Math.max(0, r.top - 4 - (top + 8))
+    popup.style.maxHeight = `${Math.max(180, Math.min(440, height - 16, Math.max(spaceBelow, spaceAbove)))}px`
+    const w = popup.offsetWidth
+    const h = popup.offsetHeight
+    const below = h <= spaceBelow || spaceBelow >= spaceAbove
+    const x = Math.max(left + 8, Math.min(r.left, left + width - w - 8))
+    const y = Math.max(top + 8, Math.min(below ? r.bottom + 4 : r.top - h - 4, top + height - h - 8))
+    popup.style.left = `${x}px`
+    popup.style.top = `${y}px`
+    popup.style.transformOrigin = `${r.left > x + w / 2 ? 'right' : 'left'} ${below ? 'top' : 'bottom'}`
+  }
+
+  clear.onclick = () => { searchInput.value = ''; searchInput.focus({ preventScroll: true }); draw() }
+  searchInput.oninput = draw
+  searchInput.onkeydown = e => {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      if (!rows.length) return
+      e.preventDefault()
+      rows[e.key === 'ArrowDown' ? 0 : rows.length - 1].focus()
+    }
+  }
+  popup.oncancel = e => { e.preventDefault(); popup.close() }
+  popup.onclick = e => { if (e.target === popup) popup.close() }
+  const off = nt.ui.onBack(() => popup.close())
+  draw()
+  document.body.append(popup)
+  try {
+    popup.showModal()
+    position()
+    anchor.setAttribute('aria-expanded', 'true')
+    window.addEventListener('resize', position)
+    window.visualViewport?.addEventListener('resize', position)
+    window.visualViewport?.addEventListener('scroll', position)
+    searchInput.focus({ preventScroll: true })
+    await new Promise<void>(resolve => { popup.onclose = () => resolve() })
+  } finally {
+    anchor.setAttribute('aria-expanded', 'false')
+    off()
+    window.removeEventListener('resize', position)
+    window.visualViewport?.removeEventListener('resize', position)
+    window.visualViewport?.removeEventListener('scroll', position)
+    popup.remove()
+    menuOpen = false
+    const nextTrigger = filters.querySelector<HTMLButtonElement>('.tag-filter-more')
+    nextTrigger?.focus({ preventScroll: true })
+  }
 }
 
 // Allow a vertical wheel to reach the end of the horizontal filter strip.
