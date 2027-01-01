@@ -1,4 +1,5 @@
 @import './tags.css';
+@import './confirm.css';
 [hidden] { display: none !important; }
 html, body { height: 100%; overflow: hidden; }
 body { display: flex; flex-direction: column; }

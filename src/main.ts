@@ -2,6 +2,7 @@ import { Notebook, ordered, noteSummary, noteMarkdown, listDateKind, capacityLev
 import { noteGestures } from './gestures'
 import { tagIndex, type Tag } from './tags'
 import { renderTags, tagPicker, tagDot, tagPill } from './tag-ui'
+import { confirmDialog } from './confirm'
 
 const book = new Notebook(nt.storage)
 const byId = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T
@@ -659,7 +660,7 @@ async function removeNote(note: Note, discard: boolean) {
   if (!discard && !confirmed) return
   const message = discard ? tr('放弃未保存的修改？', 'Discard unsaved changes?')
     : tr(`删除「${nameOf(note).slice(0, 60)}」？`, `Delete “${nameOf(note).slice(0, 60)}”?`)
-  if (!(await nt.ui.confirm(message)) || !book.get(note.id)) return
+  if (!(await confirmDialog(message)) || !book.get(note.id)) return
   if (active && (book.current?.id !== note.id || (discard && book.current !== note))) return
   busy = true
   if (active) clearTimeout(saveTimer)

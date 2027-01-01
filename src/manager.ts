@@ -1,5 +1,6 @@
 import { emptyCatalog, readCatalog, saveCatalog, deleteTags, tagIndex, colors, nameKey, nameLimit, type Catalog, type Tag, type Tagged } from './tags'
 import { colorLabel, tagDot } from './tag-ui'
+import { confirmDialog } from './confirm'
 import './manager.css'
 
 const byId = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T
@@ -266,7 +267,7 @@ function renderList() {
       if (!latest) return
       const prompt = tr(`删除标签「${latest.name}」？它会从所有关联笔记中移除，不会删除笔记内容。`,
         `Delete the tag “${latest.name}”? It will be removed from all tagged notes; your notes will not be deleted.`)
-      if (!await nt.ui.confirm(prompt)) return
+      if (!await confirmDialog(prompt)) return
       const target = current(tag.id)
       if (!target || saving) return
       if (await write(deleteTags(catalog, new Set([tag.id])))) {
