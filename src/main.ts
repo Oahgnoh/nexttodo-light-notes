@@ -3,6 +3,7 @@ import { noteGestures } from './gestures'
 import { tagIndex, type Tag } from './tags'
 import { renderTags, tagPicker, tagDot, tagPill } from './tag-ui'
 import { confirmDialog } from './confirm'
+import { createTagManager } from './manager'
 
 const book = new Notebook(nt.storage)
 const byId = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T
@@ -31,6 +32,7 @@ const exportReady = byId<HTMLDialogElement>('exportReady')
 const backupFallback = byId<HTMLTextAreaElement>('backupFallback')
 const zipButton = byId<HTMLButtonElement>('saveZip')
 const copyButton = byId<HTMLButtonElement>('copyBackup')
+const tagsPage = byId('tagsPage')
 const wide = matchMedia('(min-width: 720px)')
 const reduced = matchMedia('(prefers-reduced-motion: reduce)')
 const tr = (zh: string, en: string) => nt.context.language === 'zh' ? zh : en
@@ -40,6 +42,10 @@ const label = (el: HTMLElement, text: string) => {
 }
 const untitled = () => tr('未命名笔记', 'Untitled note')
 const nameOf = (n: Note) => noteSummary(n).title || untitled()
+const tagManager = createTagManager(book, {
+  onBack: () => void leaveManager(),
+  onView: id => viewTag(id),
+})
 let ready = false
 let editing = false
 let busy = false
@@ -50,6 +56,8 @@ let offBack: (() => void) | undefined
 let listScroll = 0
 let menuOpen = false
 let tagsOpen = false
+let managerOpen = false
+let managerReturn: HTMLElement | undefined
 let selectedTag: string | undefined
 let startupItem = nt.context.item
 let smallDate: Intl.DateTimeFormat, clock: Intl.DateTimeFormat, fullDate: Intl.DateTimeFormat
@@ -106,6 +114,7 @@ function translate() {
   setText(byId('capacityHint'), tr('空间即将用满，请尽快备份。', 'Almost full. Back up your notes soon.'))
   label(byId('exportClose'), tr('关闭', 'Close'))
   label(byId('capacityClose'), tr('关闭容量提示', 'Close storage notice'))
+  tagManager.translate()
   if (!capacityInfo.hidden) updateCapacityInfo()
 }
 
@@ -561,19 +570,20 @@ function render() {
   }
   const empty = !book.saved.size && !book.current
   byId('app').hidden = false
-  byId('app').classList.toggle('split', split && !empty)
-  byId('start').hidden = !empty
-  byId('emptyMore').hidden = !ready || !empty
-  byId('library').hidden = empty || (!split && !!book.current)
-  byId('detail').hidden = !book.current
+  byId('app').classList.toggle('split', split && !empty && !managerOpen)
+  byId('start').hidden = managerOpen || !empty
+  byId('emptyMore').hidden = !ready || managerOpen || !empty
+  byId('library').hidden = managerOpen || empty || (!split && !!book.current)
+  byId('detail').hidden = managerOpen || !book.current
+  tagsPage.hidden = !managerOpen
   // The host renders Markdown asynchronously. Drop the previous article while
   // off screen so it cannot flash when the next note is opened on a phone.
   if (!book.current) markdown.removeAttribute('text')
-  if (split || !book.current) {
+  if (split || (!managerOpen && !book.current)) {
     offBack?.()
     offBack = undefined
   } else if (!offBack) {
-    offBack = nt.ui.onBack(() => { offBack = undefined; void back() })
+    offBack = nt.ui.onBack(() => { offBack = undefined; void (managerOpen ? leaveManager() : back()) })
   }
   if (!byId('library').hidden) list()
   showNote()
@@ -648,6 +658,49 @@ async function back() {
     enter(byId(book.saved.size ? 'library' : 'start'), -12)
   }
 }
+
+async function openManager(at: HTMLElement) {
+  if (busy || !await flush()) return
+  managerReturn = at
+  managerOpen = true
+  tagsPage.scrollTop = 0
+  tagManager.open()
+  render()
+  enter(tagsPage, wide.matches ? 6 : 16)
+}
+
+async function leaveManager(tagId?: string) {
+  if (busy) return
+  busy = true
+  try {
+    if (!await tagManager.close()) {
+      render()
+      byId('tagList').querySelector<HTMLInputElement>('.tags-editor:not([hidden]) .tags-name-input')?.focus()
+      return
+    }
+    managerOpen = false
+    if (tagId) {
+      selectedTag = tagId
+      query.value = ''
+      editing = false
+      if (wide.matches) {
+        book.current = ordered(book.saved.values()).find(note => note.tagIds?.includes(tagId)) ?? book.current
+      } else book.current = undefined
+      listScroll = 0
+    }
+    render()
+    if (tagId) results.scrollTop = 0
+    else results.scrollTop = listScroll
+    if (wide.matches && book.saved.size) {
+      enter(byId('library'), -12)
+      enter(byId('detail'), -12)
+    } else enter(byId(book.saved.size ? 'library' : 'start'), -12)
+    if (managerReturn?.isConnected) managerReturn.focus({ preventScroll: true })
+    managerReturn = undefined
+  } finally { busy = false }
+}
+
+const viewTag = (id: string) => leaveManager(id)
 
 async function removeNote(note: Note, discard: boolean) {
   const active = book.current?.id === note.id
@@ -807,9 +860,7 @@ async function libraryActions(at: HTMLElement) {
       { value: 'export', label: tr('导出全部笔记', 'Export all notes') },
     ], at)
     if (action === 'tags') {
-      if (!await flush()) return
-      try { await nt.ui.go('page', { id: 'tags' }) }
-      catch { await nt.ui.toast(tr('无法打开标签管理，请重试。', 'Could not open tag management. Try again.')) }
+      await openManager(at)
     } else if (action === 'capacity') {
       updateCapacityInfo()
       capacityInfo.hidden = false
@@ -833,6 +884,7 @@ async function refresh() {
     }
     if (!ready) { ready = true; translate() }
     announceCapacity()
+    if (managerOpen) tagManager.sync(book.catalog)
   } catch {
     if (ready) void nt.ui.toast(tr('刷新笔记失败', 'Could not refresh notes'))
   }
