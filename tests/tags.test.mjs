@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { Notebook, exportEntries, mergedExport, noteMarkdown, ordered, quickNote } from '../src/notes.ts'
-import { assignGroup, cleanTags, colors, deleteTags, emptyCatalog, groupedTags, parseCatalog, saveCatalog, tagIndex, tagName, withTags } from '../src/tags.ts'
+import { cleanTags, colors, deleteTags, emptyCatalog, parseCatalog, saveCatalog, tagIndex, tagName, withTags } from '../src/tags.ts'
 
 const work = { id: 't1', name: '工作', color: 'blue' }
 const idea = { id: 't2', name: 'Ideas', color: 'teal' }
@@ -80,27 +80,29 @@ test('rename, batch color and deletion only touch the catalog; clean confirmed d
   assert.equal(cleanTags(tagged, emptyCatalog()), tagged)
 })
 
-test('grouping preserves IDs, counts and notes; group-only conflicts cannot overwrite another edit', async () => {
-  const { book, records, writes, storage } = await setup()
-  const ids = new Set(['t1', 't3'])
-  const grouped = assignGroup(tags, ids, 'Projects')
-  await book.updateCatalog(tags, grouped)
-  assert.deepEqual([...groupedTags(book.catalog.items)].map(([g, list]) => [g, list.map(t => t.id)]), [['Projects', ['t1', 't3']], ['', ['t2']]])
+test('v1.13 groups flatten without altering tag order, note links or deletion history', async () => {
+  const old = { items: [{...work, group: '项目'}, idea, {...spare, group: '项目'}], removed: ['gone'] }
+  const { book, records, writes } = await setup(old)
+  assert.deepEqual(book.catalog, { items: tags.items, removed: old.removed })
   assert.deepEqual([...tagIndex(book.catalog.items, book.saved.values()).counts.values()], [1, 1, 0, 1])
-  await assert.rejects(saveCatalog(storage, tags, emptyCatalog()), /tag_conflict/)
-  assert.deepEqual(assignGroup(grouped, ids, ''), tags)
+  assert.deepEqual(JSON.parse(exportEntries(await book.snapshot(), book.catalog).at(-1).data), tags.items)
+  assert.deepEqual(writes, [])
+  assert.deepEqual(records.get('tags'), old)
+  const next = { items: [{ ...work, name: '事业', color: '#50acff' }, idea, spare], removed: ['gone'] }
+  await book.updateCatalog(book.catalog, next)
+  assert.deepEqual(records.get('tags'), next)
   assert.deepEqual(records.get('note:b'), tagged)
   assert.deepEqual(writes, ['tags'])
 })
 
 test('host palette, neutral and custom colours survive storage and backup; invalid fields are rejected', async () => {
   const { book, records } = await setup()
-  const items = [...colors, 'default', '#EeB010'].map((color, i) => ({ id: `t${i+1}`, name: `Tag ${i}`, color, group: 'Work' }))
+  const items = [...colors, 'default', '#EeB010'].map((color, i) => ({ id: `t${i+1}`, name: `Tag ${i}`, color }))
   const next = {items, removed: []}
   await book.updateCatalog(tags, next)
   assert.deepEqual(parseCatalog(records.get('tags')), next)
   assert.deepEqual(JSON.parse(exportEntries([], next).find(e => e.name === 'tags.json').data), items)
-  for (const bad of [{color:'#123'}, {color:'var(--nt-text)'}, {color:'#ffcc00;'}, {group:42}, {group:'  '}]) {
+  for (const bad of [{color:'#123'}, {color:'var(--nt-text)'}, {color:'#ffcc00;'}]) {
     assert.throws(() => parseCatalog({items:[{...idea,...bad}], removed:[]}), /invalid_tags/)
   }
   assert.equal(tagName(' # 工作 '), '工作')

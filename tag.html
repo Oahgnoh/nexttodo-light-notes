@@ -6,23 +6,52 @@
     <title>标签</title>
     <link rel="stylesheet" href="/src/tags.css" />
     <link rel="stylesheet" href="/src/manager.css" />
+    <link rel="stylesheet" href="/src/color-picker.css" />
   </head>
   <body>
+    <!-- Color picker adapted from NextTodo (https://github.com/JunieXD/NextTodo).
+    MIT License
+
+    Copyright (c) 2026 JunieXD
+
+    Permission is hereby granted, free of charge, to any person obtaining a copy
+    of this software and associated documentation files (the "Software"), to deal
+    in the Software without restriction, including without limitation the rights
+    to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+    copies of the Software, and to permit persons to whom the Software is
+    furnished to do so, subject to the following conditions:
+
+    The above copyright notice and this permission notice shall be included in all
+    copies or substantial portions of the Software.
+
+    THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+    IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+    FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+    AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+    LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+    OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+    SOFTWARE.
+    -->
     <main id="tagEditor">
       <div id="tagForm" role="form" hidden>
-        <div class="tags-list">
-          <label class="tags-row"><span id="nameLabel"></span><input id="tagName" autocomplete="off" spellcheck="false" /></label>
-          <label class="tags-row" id="groupField" hidden><span id="groupLabel"></span><select id="tagGroup"></select></label>
-        </div>
-        <section id="colorField" hidden>
+        <label class="tag-name-field">
+          <span id="nameLabel"></span>
+          <input id="tagName" type="text" autocomplete="off" spellcheck="false" enterkeyhint="done" />
+        </label>
+        <section id="colorField">
           <h2><span id="colorLabel"></span><span class="tag-pill" id="tagSample"><span class="tag-name"></span></span></h2>
           <div class="tags-colors" role="group" aria-labelledby="colorLabel"></div>
-          <div id="customField" hidden>
-            <input type="color" id="customPicker" />
-            <input type="text" id="customHex" maxlength="7" autocapitalize="off" spellcheck="false" autocomplete="off" placeholder="#RRGGBB" />
+          <div id="customField" class="color-picker" hidden>
+            <div class="color-sv" tabindex="0" role="slider" aria-valuemin="0" aria-valuemax="100"><span class="color-thumb"></span></div>
+            <div class="color-hue" tabindex="0" role="slider" aria-valuemin="0" aria-valuemax="360"><span class="color-thumb"></span></div>
+            <div class="color-fields">
+              <label>#<input id="customHex" autocapitalize="off" spellcheck="false" autocomplete="off" /></label>
+              <label>R<input inputmode="numeric" autocomplete="off" /></label>
+              <label>G<input inputmode="numeric" autocomplete="off" /></label>
+              <label>B<input inputmode="numeric" autocomplete="off" /></label>
+            </div>
           </div>
         </section>
-        <section id="groupMembers" hidden><h2 id="membersLabel"></h2><div class="tags-list"></div></section>
         <div class="tags-list"><button type="button" id="deleteTag" class="tags-row" hidden></button></div>
         <footer><button type="button" id="cancelTag"></button><button type="button" id="saveTag"></button></footer>
       </div>

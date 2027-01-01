@@ -67,7 +67,6 @@ button.tag-pill:active { transform: scale(.97); }
   font: inherit; font-size: 15px; font-weight: 500; line-height: 1.35;
 }
 .tag-picker-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tag-picker-group { padding: 8px 10px 4px; color: var(--nt-text-variant); font-size: 13px; overflow-wrap: anywhere; }
 .tag-picker-check { flex: none; margin-inline-start: auto; color: var(--nt-primary); }
 .tag-picker-create { color: var(--nt-primary); }
 .tag-picker-create > nt-icon { flex: none; }

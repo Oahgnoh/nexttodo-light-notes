@@ -1,8 +1,7 @@
-import { groupedTags, isCustomColor, nameKey, nameLimit, tagName, type Catalog, type Color, type Tag } from './tags'
+import { isCustomColor, nameKey, nameLimit, tagName, type Catalog, type Color, type Tag } from './tags'
+import { tones } from './color'
 
 const tr = (zh: string, en: string) => nt.context.language === 'zh' ? zh : en
-// NextTodo supplies both schemes for presets via CSS. Custom RGB colours need the
-// same linear-light contrast bounds as folder icons (2.2 on light, 3 on dark).
 export function paintTag(node: HTMLElement, color: Color) {
   node.dataset.color = color
   if (!isCustomColor(color)) {
@@ -11,22 +10,9 @@ export function paintTag(node: HTMLElement, color: Color) {
     node.style.setProperty('--tag-dark', token)
     return
   }
-  const rgb = [1, 3, 5].map(i => parseInt(color.slice(i, i + 2), 16) / 255)
-    .map(v => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4)
-  const y = .2126 * rgb[0] + .7152 * rgb[1] + .0722 * rgb[2]
-  function tone(target: number, end: 0 | 1) {
-    const amount = (target - y) / (end - y)
-    const channels = rgb.map(c => {
-      const v = c + (end - c) * amount
-      const encoded = v <= .0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - .055
-      return (end ? Math.ceil : Math.floor)(encoded * 255)
-    })
-    return `rgb(${channels.join(',')})`
-  }
-  const max = 1.05 / 2.2 - .05
-  const min = .14308653364610913 // 3:1 against NextTodo's dark group surface
-  node.style.setProperty('--tag-light', y > max ? tone(max, 0) : color)
-  node.style.setProperty('--tag-dark', y < min ? tone(min, 1) : color)
+  const { light, dark } = tones(color)
+  node.style.setProperty('--tag-light', light)
+  node.style.setProperty('--tag-dark', dark)
 }
 
 function el<K extends keyof HTMLElementTagNameMap>(kind: K, cls: string, text = '') {
@@ -153,19 +139,9 @@ export async function tagPicker(options: TagPickerOptions) {
 
   function draw() {
     rows = []
-    const groups = groupedTags(catalog.items)
-    const entries: HTMLElement[] = []
     const key = nameKey(query)
-    for (const [group, tags] of groups) {
-      if (!key && (group || groups.size > 1)) {
-        entries.push(el('div', 'tag-picker-group', group || tr('未分组', 'Ungrouped')))
-      }
-      for (const tag of tags) {
-        if (key && !nameKey(tag.name).includes(key)) continue
-        entries.push(option(tag))
-      }
-    }
-    function option(tag: Tag) {
+    for (const tag of catalog.items) {
+      if (key && !nameKey(tag.name).includes(key)) continue
       const row = button('tag-picker-option', '', () => toggle(tag))
       row.id = `tagPickerOption-${rows.length}`
       row.dataset.tag = tag.id
@@ -179,7 +155,6 @@ export async function tagPicker(options: TagPickerOptions) {
       check.toggleAttribute('hidden', !on)
       row.append(check)
       rows.push(row)
-      return row
     }
     const text = query.trim()
     if (text && !exact()) {
@@ -190,10 +165,9 @@ export async function tagPicker(options: TagPickerOptions) {
       create.tabIndex = -1
       create.append(icon('plus', 16), el('span', 'tag-picker-name', tr(`创建 “${text}”`, `Create “${text}”`)))
       rows.push(create)
-      entries.push(create)
     }
     if (!rows.length) list.replaceChildren(el('p', 'tag-picker-empty', tr('还没有标签，输入名称即可创建。', 'No tags yet. Type a name to create one.')))
-    else list.replaceChildren(...entries)
+    else list.replaceChildren(...rows)
     list.scrollTop = 0
     setActive(-1)
   }

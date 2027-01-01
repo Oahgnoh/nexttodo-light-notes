@@ -4,7 +4,7 @@ export const catalogKey = 'tags'
 export const colors = ['red', 'orange', 'amber', 'yellow', 'lime', 'green', 'teal', 'cyan', 'blue', 'indigo', 'purple', 'pink', 'brown', 'gray'] as const
 export type Preset = typeof colors[number]
 export type Color = Preset | 'default' | `#${string}`
-export type Tag = { id: string; name: string; color: Color; group?: string }
+export type Tag = { id: string; name: string; color: Color }
 export function isCustomColor(value: unknown): value is `#${string}` {
   return typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value)
 }
@@ -29,15 +29,17 @@ export function parseCatalog(value: unknown): Catalog {
   if (!c || !Array.isArray(c.items) || !validIds(c.removed)) throw new Error('invalid_tags')
   const ids = new Set(c.removed)
   const names = new Set<string>()
+  const items: Tag[] = []
   for (const tag of c.items) {
     if (!tag || typeof tag.id !== 'string' || !tag.id || ids.has(tag.id) || typeof tag.name !== 'string'
         || !tag.name.trim() || tag.name.length > nameLimit || names.has(nameKey(tag.name))
-        || (tag.group !== undefined && (typeof tag.group !== 'string' || !tag.group.trim() || tag.group.length > nameLimit))
         || (!validColors.has(tag.color) && !isCustomColor(tag.color))) throw new Error('invalid_tags')
     ids.add(tag.id)
     names.add(nameKey(tag.name))
+    // Read v1.13 tags in catalog order without rewriting storage just to drop their groups.
+    items.push({ id: tag.id, name: tag.name, color: tag.color })
   }
-  return c
+  return { items, removed: c.removed }
 }
 
 export function sameIds(a: string[] = [], b: string[] = []) {
@@ -47,37 +49,13 @@ export function sameIds(a: string[] = [], b: string[] = []) {
 export function sameCatalog(a: Catalog, b: Catalog) {
   return sameIds(a.removed, b.removed) && a.items.length === b.items.length && a.items.every((tag, i) => {
     const other = b.items[i]
-    return tag.id === other.id && tag.name === other.name && tag.color === other.color && tag.group === other.group
+    return tag.id === other.id && tag.name === other.name && tag.color === other.color
   })
 }
 
 export function deleteTags(catalog: Catalog, ids: Set<string>): Catalog {
   const removed = catalog.items.filter(t => ids.has(t.id)).map(t => t.id)
   return { items: catalog.items.filter(t => !ids.has(t.id)), removed: [...catalog.removed, ...removed] }
-}
-
-// A group exists while it has members. Preserve tag IDs and the order within each group.
-export function groupedTags(items: Tag[]) {
-  const groups = new Map<string, Tag[]>()
-  const loose: Tag[] = []
-  for (const tag of items) {
-    if (!tag.group) { loose.push(tag); continue }
-    if (!groups.has(tag.group)) groups.set(tag.group, [])
-    groups.get(tag.group)!.push(tag)
-  }
-  if (loose.length) groups.set('', loose)
-  return groups
-}
-
-export function assignGroup(catalog: Catalog, ids: Set<string>, group: string): Catalog {
-  const items = catalog.items.map(tag => {
-    if (!ids.has(tag.id)) return tag
-    const next = { ...tag }
-    if (group) next.group = group
-    else delete next.group
-    return next
-  })
-  return { ...catalog, items }
 }
 
 export async function readCatalog(storage: Nt['storage']) {
