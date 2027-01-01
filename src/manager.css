@@ -23,11 +23,12 @@
 }
 .tags-compose:focus-within { border-color: var(--nt-primary); }
 .tags-compose > nt-icon { flex: none; color: var(--nt-text-variant); pointer-events: none; }
-.tags-compose input {
-  flex: 1; min-width: 0; height: 40px; min-height: 40px; padding: 0 6px; border: 0; outline: none; box-shadow: none;
-  border-radius: 0; background: transparent; color: var(--nt-text); font: inherit; font-size: 15px;
+.tags-page .tags-compose input {
+  flex: 1; width: auto; min-width: 0; height: 40px; min-height: 40px; padding: 0 6px;
+  border: 0; border-radius: 0; outline: none; box-shadow: none; background: transparent; appearance: none;
+  color: var(--nt-text); font: inherit; font-size: 15px;
 }
-.tags-compose input::placeholder { color: var(--nt-text-variant); opacity: .78; }
+.tags-page .tags-compose input::placeholder { color: var(--nt-text-variant); opacity: .78; }
 .tags-compose button {
   flex: none; min-height: 36px; padding: 0 13px; border: 0; border-radius: 10px;
   background: var(--nt-primary); color: var(--nt-on-primary); font: inherit; font-size: 13px; font-weight: 600;
@@ -37,55 +38,58 @@
   margin: 10px 2px 0; padding: 9px 11px; border-radius: 9px;
   color: var(--nt-error); background: var(--nt-error-container); font-size: 13px; line-height: 1.45;
 }
-.tags-loading { margin: 32px 0; text-align: center; color: var(--nt-text-variant); font-size: 14px; }
-.tags-loading[data-state="error"] { color: var(--nt-error); }
 .tags-list { display: flex; flex-direction: column; margin-top: 14px; border-radius: var(--nt-radius); background: var(--nt-surface-high); overflow: hidden; }
 .tags-list:empty { display: none; margin: 0; }
 .tags-item + .tags-item { border-top: .5px solid var(--nt-outline-variant); }
 .tags-row {
-  display: flex; align-items: center; gap: 10px; width: 100%; min-height: 52px; padding: 10px 12px;
+  display: flex; align-items: center; gap: 11px; width: 100%; min-height: 54px; padding: 10px 14px;
   border: 0; border-radius: 0; background: transparent; color: var(--nt-text); text-align: start;
   font: inherit; font-size: 15px; font-weight: 500; white-space: normal;
 }
-.tags-row .tag-hue { width: 9px; height: 9px; }
+.tags-row .tag-hue { width: 9px; height: 9px; flex: none; }
 .tags-row .tag-name { flex: 1; min-width: 0; max-width: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tags-count { flex: none; color: var(--nt-text-variant); font-size: 12.5px; font-weight: 400; font-variant-numeric: tabular-nums; }
-.tags-row nt-icon { flex: none; color: var(--nt-text-variant); pointer-events: none; transition: transform .16s ease; }
-.tags-row[aria-expanded="true"] { background: var(--nt-press); }
-.tags-row[aria-expanded="true"] nt-icon { transform: rotate(180deg); }
-@media (hover: hover) {
-  .tags-row:hover, .tags-back:hover, .tags-view:hover:not(:disabled), .tags-delete:hover { background: var(--nt-press); }
-  .tags-row:hover { color: var(--nt-text); }
-  .tags-back:hover { color: var(--nt-text); }
-}
+.tags-row nt-icon { flex: none; color: var(--nt-text-variant); opacity: .6; pointer-events: none; transition: opacity .16s ease; }
 .tags-row:active { background: var(--nt-press); }
-.tags-row:focus-visible, .tags-back:focus-visible, .tags-view:focus-visible, .tags-delete:focus-visible,
-.tags-swatch:focus-visible, .tags-compose button:focus-visible { outline: 2px solid var(--nt-primary); outline-offset: -2px; }
-.tags-editor { display: flex; flex-direction: column; gap: 11px; padding: 11px 12px 12px; border-top: .5px solid var(--nt-outline-variant); }
-.tags-name-input {
-  width: 100%; min-height: 42px; height: 42px; padding: 0 10px; border: 1px solid var(--nt-outline-variant);
-  border-radius: 10px; background: var(--nt-surface); color: var(--nt-text); font: inherit; font-size: 15px;
+.tags-item-editing { animation: tags-editor-in .16s ease-out; background: var(--nt-surface-high); }
+@keyframes tags-editor-in { from { opacity: .78; transform: translateY(2px); } }
+
+/* Editing expands in place. The name stays an inline field, not a full-screen form. */
+.tags-editor { display: flex; flex-direction: column; }
+.tags-edit-name {
+  display: flex; align-items: center; gap: 10px; min-height: 56px; padding: 6px 8px 4px 14px;
+  transition: box-shadow .16s ease;
 }
-.tags-name-input:focus { border-color: var(--nt-primary); }
+.tags-edit-name > .tag-hue { flex: none; width: 10px; height: 10px; transition: background-color .16s ease; }
+.tags-page .tags-name-input {
+  flex: 1; width: auto; min-width: 0; height: 44px; min-height: 44px; margin: 0; padding: 0 2px;
+  border: 0; border-radius: 0; outline: none; background: transparent; box-shadow: none; appearance: none;
+  color: var(--nt-text); font: inherit; font-size: 18px; font-weight: 600; line-height: 1.35;
+}
+.tags-save-name {
+  display: grid; place-items: center; flex: none; width: 38px; height: 38px; min-height: 38px; padding: 0;
+  border: 0; border-radius: 50%; background: transparent; color: var(--nt-primary);
+}
+.tags-save-name nt-icon { pointer-events: none; }
+.tags-edit-options { display: flex; align-items: center; gap: 8px; padding: 2px 8px 10px 8px; }
 .tags-colors {
-  display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 4px;
-  width: 100%; max-width: 368px; margin: 0 auto;
+  display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); flex: 1;
 }
 .tags-swatch {
-  display: grid; place-items: center; width: 100%; aspect-ratio: 1; min-height: 32px; padding: 0;
+  display: grid; place-items: center; width: 100%; height: 40px; min-height: 0; padding: 0;
   border: 0; border-radius: 50%; background: transparent; line-height: 0;
 }
-.tags-swatch .tag-hue { width: 17px; height: 17px; transition: transform .14s ease, box-shadow .14s ease; }
-.tags-swatch[aria-pressed="true"] .tag-hue { box-shadow: 0 0 0 2px var(--nt-surface-high), 0 0 0 4px var(--tag); }
-@media (hover: hover) { .tags-swatch:hover .tag-hue { transform: scale(1.14); } }
-.tags-actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.tags-actions button {
-  display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 8px; border: 0; border-radius: 8px;
-  background: transparent; color: var(--nt-primary); font: inherit; font-size: 13px; font-weight: 500;
+.tags-swatch .tag-hue {
+  width: 19px; height: 19px; transition: transform .14s ease, box-shadow .14s ease;
+  box-shadow: inset 0 0 0 1px var(--nt-outline-variant);
 }
-.tags-actions button nt-icon { flex: none; pointer-events: none; }
-.tags-actions .tags-delete { margin-right: -3px; color: var(--nt-error); }
-.tags-actions button:disabled { opacity: .42; }
+.tags-swatch[aria-pressed="true"] .tag-hue {
+  box-shadow: inset 0 0 0 1px var(--nt-outline-variant), 0 0 0 2px var(--nt-surface-high), 0 0 0 4px var(--tag);
+}
+.tags-delete {
+  display: grid; place-items: center; flex: none; width: 40px; height: 40px; min-height: 0; padding: 0;
+  border: 0; border-radius: 50%; background: transparent; color: var(--nt-error);
+}
+.tags-delete nt-icon { pointer-events: none; }
 .tags-empty {
   display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 38px 14px 40px;
   color: var(--nt-text-variant); text-align: center;
@@ -93,20 +97,37 @@
 .tags-empty nt-icon { margin-bottom: 6px; opacity: .7; }
 .tags-empty p { margin: 0; color: var(--nt-text); font-size: 15px; font-weight: 600; }
 .tags-empty span { font-size: 13px; line-height: 1.45; }
+
+@media (hover: hover) {
+  .tags-row:hover, .tags-back:hover, .tags-save-name:hover { background: var(--nt-press); }
+  .tags-row:hover { color: var(--nt-text); }
+  .tags-row:hover nt-icon { opacity: 1; }
+  .tags-back:hover { color: var(--nt-text); }
+  .tags-delete:hover { background: var(--nt-error-container); }
+  .tags-swatch:hover .tag-hue { transform: scale(1.13); }
+}
+.tags-row:focus-visible, .tags-back:focus-visible, .tags-delete:focus-visible, .tags-save-name:focus-visible,
+.tags-swatch:focus-visible, .tags-compose button:focus-visible { outline: 2px solid var(--nt-primary); outline-offset: -2px; }
+.tags-swatch:focus-visible { outline-offset: -4px; }
+.tags-delete:focus-visible, .tags-save-name:focus-visible { outline-offset: -5px; }
 @media (min-width: 720px) {
   .tags-page { padding-top: 24px; }
   .tags-back { display: inline-flex; }
 }
 @media (max-width: 359px) {
-  .tags-count { font-size: 12px; }
-  .tags-row { gap: 8px; padding-inline: 10px; }
-  .tags-editor { padding-inline: 10px; }
-  .tags-actions button { padding-inline: 5px; }
+  .tags-row { gap: 9px; padding-inline: 12px; }
+  .tags-edit-name { gap: 8px; padding-inline: 12px 6px; }
+  .tags-page .tags-name-input { font-size: 17px; }
+  .tags-edit-options { gap: 4px; padding-inline: 6px; }
+  .tags-swatch .tag-hue { width: 17px; height: 17px; }
+  .tags-save-name, .tags-delete { width: 36px; height: 36px; min-height: 36px; }
 }
 @media (pointer: fine) {
   .tags-row { min-height: 48px; }
-  .tags-swatch { min-height: 34px; }
+  .tags-swatch, .tags-delete { height: 36px; }
+  .tags-save-name { width: 36px; height: 36px; min-height: 36px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .tags-row nt-icon, .tags-swatch .tag-hue, .tags-compose { transition: none; }
+  .tags-item-editing { animation: none; }
+  .tags-row nt-icon, .tags-swatch .tag-hue, .tags-compose, .tags-edit-name { transition: none; }
 }

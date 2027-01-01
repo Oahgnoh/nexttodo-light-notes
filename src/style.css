@@ -1,5 +1,4 @@
 @import './tags.css';
-@import './confirm.css';
 [hidden] { display: none !important; }
 html, body { height: 100%; overflow: hidden; }
 body { display: flex; flex-direction: column; }
@@ -162,7 +161,7 @@ header { padding: 10px var(--nt-space) 14px; border-bottom: .5px solid var(--nt-
 }
 /* Reserve space for notices rather than covering the editor or Done button. */
 .capacity-info { width: min(520px, 100% - 20px); margin: 0 auto 10px; max-height: 34vh; overflow: auto; flex: none; }
-.capacity-info, #exportReady, #preparing {
+.capacity-info, #preparing {
   border: 1px solid var(--nt-outline-variant); border-radius: var(--nt-radius-small);
   background: var(--nt-surface-high); color: var(--nt-text); font-size: 14px;
 }
@@ -177,35 +176,13 @@ header { padding: 10px var(--nt-space) 14px; border-bottom: .5px solid var(--nt-
 #capacityMeter div { width: var(--used); height: 100%; background: var(--meter); border-radius: inherit; }
 #capacityWarning { display: flex; align-items: center; gap: 6px; margin-top: 8px; color: var(--nt-error); }
 #capacityWarning nt-icon { flex: none; }
-.export-action {
-  display: flex; align-items: center; justify-content: center; gap: 6px; padding: 4px 8px; white-space: normal;
-}
 #preparing {
   position: fixed; bottom: 16px; align-self: center; display: flex; align-items: center; gap: 10px;
   padding: 10px 16px; box-shadow: 0 4px 16px var(--nt-press);
 }
-#exportReady {
-  width: min(380px, 100% - 24px); max-height: calc(100% - 24px); padding: 12px 20px 20px;
-  border-radius: var(--nt-radius); box-shadow: 0 12px 48px var(--nt-press); overscroll-behavior: contain;
-}
-#exportReady::backdrop { background: var(--nt-press); background: color-mix(in srgb, var(--nt-text) 24%, transparent); }
-:root[data-nt-scheme="dark"] #exportReady::backdrop { background: color-mix(in srgb, var(--nt-surface) 62%, transparent); }
-.export-head { display: flex; align-items: center; gap: 10px; color: var(--nt-primary); margin-right: -10px; }
-#exportTitle { flex: 1; margin: 0; color: var(--nt-text); font: var(--nt-title-weight) 18px/1.35 var(--nt-title-font); }
-#exportText { margin: 8px 0 18px; line-height: 1.55; overflow-wrap: anywhere; color: var(--nt-text-variant); }
-#exportText[data-state="error"] { color: var(--nt-error); }
-#exportText[data-state="copied"] { color: var(--nt-success); }
-.export-action { width: 100%; min-height: 44px; gap: 8px; background: var(--nt-primary); color: var(--nt-on-primary); }
-#saveZip:not([hidden]) + #copyBackup { margin-top: 8px; background: var(--nt-surface-container); color: var(--nt-primary); }
-#backupFallback { display: block; margin-bottom: 14px; }
-#exportReady textarea {
-  width: 100%; height: min(24vh, 160px); padding: 8px; border: 1px solid var(--nt-outline-variant);
-  background: var(--nt-surface); color: var(--nt-text); font: inherit; resize: vertical; border-radius: var(--nt-radius-small);
-}
-:is(#exportReady) textarea:focus { border-color: var(--nt-primary); }
 @media (prefers-reduced-motion: no-preference) {
   .note-actions[open] { animation: menu-in .13s ease-out; }
-  #exportReady[open], .capacity-info, #problem { animation: panel-in .16s ease-out; }
+  .capacity-info, #problem { animation: panel-in .16s ease-out; }
   #capacityMeter div { transition: width .24s ease, background-color .2s ease; }
   #preparing::before {
     content: ''; width: 13px; height: 13px; border-radius: 50%; border: 2px solid var(--nt-outline-variant);

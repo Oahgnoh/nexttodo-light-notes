@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="zh">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>导出全部笔记</title>
+    <link rel="stylesheet" href="/src/export.css" />
+  </head>
+  <body>
+    <main class="export">
+      <p id="exportLead" class="export-lead" role="status"></p>
+      <div id="exportActions" class="export-actions" hidden>
+        <button id="saveZip" class="export-button export-primary" type="button">
+          <nt-icon name="download" size="18" aria-hidden="true"></nt-icon><span id="zipLabel"></span>
+        </button>
+        <button id="copyBackup" class="export-button export-secondary" type="button">
+          <nt-icon name="copy" size="17" aria-hidden="true"></nt-icon><span id="copyLabel"></span>
+        </button>
+      </div>
+      <button id="retry" class="export-button export-secondary" type="button" hidden></button>
+      <p id="exportStatus" class="export-status" role="status" aria-live="polite"></p>
+      <label id="manual" class="export-manual" hidden>
+        <span id="manualLabel"></span>
+        <textarea id="backupFallback" readonly></textarea>
+      </label>
+      <button id="copyRecovery" class="export-button export-primary" type="button" hidden>
+        <nt-icon name="copy" size="17" aria-hidden="true"></nt-icon><span id="copyRecoveryLabel"></span>
+      </button>
+    </main>
+    <script type="module" src="/src/export.ts"></script>
+  </body>
+</html>

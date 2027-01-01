@@ -38,17 +38,25 @@ export function tagDot(tag: Tag) {
 }
 
 export function tagPill(tag: Tag, action: () => void, remove = false) {
+  if (remove) {
+    const token = el('span', 'tag-pill tag-pill-edit')
+    token.dataset.color = tag.color
+    token.dataset.tag = tag.id
+    const text = el('span', 'tag-label')
+    text.append(tagDot(tag), el('span', 'tag-name', tag.name))
+    const cross = button('tag-remove', '', action)
+    const label = tr(`移除标签「${tag.name}」`, `Remove tag “${tag.name}”`)
+    cross.title = label
+    cross.setAttribute('aria-label', label)
+    cross.append(icon('x', 13))
+    token.append(text, cross)
+    return token
+  }
   const b = button('tag-pill', '', action)
   b.dataset.color = tag.color
   b.dataset.tag = tag.id
-  b.title = remove ? tr(`移除标签「${tag.name}」`, `Remove tag “${tag.name}”`) : tr(`查看「${tag.name}」笔记`, `Show notes tagged “${tag.name}”`)
-  b.setAttribute('aria-label', b.title)
+  b.title = tr(`标签「${tag.name}」`, `Tag “${tag.name}”`)
   b.append(tagDot(tag), el('span', 'tag-name', tag.name))
-  if (remove) {
-    const cross = el('span', 'tag-cross', '×')
-    cross.setAttribute('aria-hidden', 'true')
-    b.append(cross)
-  }
   return b
 }
 

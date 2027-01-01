@@ -1,8 +1,7 @@
-import { Notebook, ordered, noteSummary, noteMarkdown, listDateKind, capacityLevel, STORAGE_LIMIT, exportEntries, mergedExport, zipEntries, type CapacityLevel, type Note } from './notes'
+import { Notebook, ordered, noteSummary, noteMarkdown, listDateKind, capacityLevel, STORAGE_LIMIT, utf8Bytes, type CapacityLevel, type Note } from './notes'
 import { noteGestures } from './gestures'
 import { tagIndex, type Tag } from './tags'
 import { renderTags, tagPicker, tagDot, tagPill } from './tag-ui'
-import { confirmDialog } from './confirm'
 import { createTagManager } from './manager'
 
 const book = new Notebook(nt.storage)
@@ -28,10 +27,6 @@ const star = byId('star')
 const libraryMore = byId('libraryMore')
 const capacityInfo = byId('capacityInfo')
 const capacityMeter = byId('capacityMeter')
-const exportReady = byId<HTMLDialogElement>('exportReady')
-const backupFallback = byId<HTMLTextAreaElement>('backupFallback')
-const zipButton = byId<HTMLButtonElement>('saveZip')
-const copyButton = byId<HTMLButtonElement>('copyBackup')
 const tagsPage = byId('tagsPage')
 const wide = matchMedia('(min-width: 720px)')
 const reduced = matchMedia('(prefers-reduced-motion: reduce)')
@@ -42,10 +37,7 @@ const label = (el: HTMLElement, text: string) => {
 }
 const untitled = () => tr('未命名笔记', 'Untitled note')
 const nameOf = (n: Note) => noteSummary(n).title || untitled()
-const tagManager = createTagManager(book, {
-  onBack: () => void leaveManager(),
-  onView: id => viewTag(id),
-})
+const tagManager = createTagManager(book, { onBack: () => void leaveManager() })
 let ready = false
 let editing = false
 let busy = false
@@ -107,12 +99,9 @@ function translate() {
   editor.setAttribute('aria-label', tr('正文', 'Note text'))
   heading.setAttribute('aria-description', tr('按回车编辑标题', 'Press Enter to edit the title'))
   preview.setAttribute('aria-label', tr('正文，按回车编辑', 'Note text, press Enter to edit'))
-  setText(byId('zipLabel'), tr('保存 ZIP', 'Save ZIP'))
-  setText(byId('copyLabel'), tr('复制合并 Markdown', 'Copy merged Markdown'))
   setText(byId('preparing'), tr('正在准备备份…', 'Preparing backup…'))
   setText(byId('capacityLabel'), tr('估算占用', 'Estimated use'))
   setText(byId('capacityHint'), tr('空间即将用满，请尽快备份。', 'Almost full. Back up your notes soon.'))
-  label(byId('exportClose'), tr('关闭', 'Close'))
   label(byId('capacityClose'), tr('关闭容量提示', 'Close storage notice'))
   tagManager.translate()
   if (!capacityInfo.hidden) updateCapacityInfo()
@@ -154,84 +143,43 @@ function icon(name: string) {
   return el
 }
 
-const manualCopy = () => tr('无法自动复制，请从文本框中手动复制。', 'Automatic copy unavailable. Copy the text manually.')
 async function copyText(text: string) {
   if (text.length > 200000 || (text.length > 100000 && [...text].length > 100000)) return false
   try { await nt.device.copy(text); return true } catch { return false }
 }
 
-function showBackup(backup: { blob: Blob; merged: string; count: number } | string, instruction = manualCopy()) {
-  const message = byId('exportText')
-  const feedback = (text: string, state = '') => {
-    message.dataset.state = state
-    setText(message, text)
+async function showRecovery(text: string) {
+  if (utf8Bytes(text) <= 80000) {
+    await nt.ui.dialog('export', { title: tr('保留笔记内容', 'Keep note text'), args: { recovery: text } })
+    return
   }
-  const showText = (value: string) => {
-    feedback(instruction, 'error')
-    backupFallback.value = value
-    backupFallback.hidden = false
-    backupFallback.focus()
-    backupFallback.select()
+  const key = `recovery:${nt.id()}`
+  try { await nt.storage.set(key, text) }
+  catch {
+    if (await copyText(text)) {
+      await nt.ui.toast(tr('笔记内容已复制，请粘贴到安全的位置。', 'Note text copied. Paste it somewhere safe.'))
+      return
+    }
+    throw new Error('recovery_failed')
   }
-  const off = nt.ui.onBack(() => exportReady.close())
-  exportReady.onclose = () => {
-    off()
-    exportReady.onclose = null
-    backupFallback.value = ''
-    backupFallback.hidden = true
-    zipButton.onclick = copyButton.onclick = null
-  }
-  const cleanup = exportReady.onclose
-  const canSave = typeof nt.files?.save === 'function'
-  setText(byId('exportTitle'), typeof backup === 'string' ? tr('保留笔记内容', 'Keep note text') : tr('导出全部笔记', 'Export all notes'))
-  zipButton.hidden = typeof backup === 'string' || !canSave
-  copyButton.hidden = typeof backup === 'string'
-  zipButton.disabled = copyButton.disabled = false
-  exportReady.showModal()
-  if (typeof backup === 'string') return showText(backup)
-  const count = tr(`共 ${backup.count} 篇笔记。`, `${backup.count} note${backup.count === 1 ? '' : 's'}. `)
-  feedback(count + (canSave
-    ? tr('ZIP 内每篇笔记单独保存为 Markdown 文件。', 'The ZIP includes a Markdown file for each note.')
-    : tr('此设备请复制合并 Markdown。', 'Copy merged Markdown on this device.')))
-  zipButton.onclick = async () => {
-    if (zipButton.disabled) return
-    zipButton.disabled = true
-    try {
-      // The host needs a fresh user gesture. Cancellation can also resolve normally.
-      await nt.files.save(backup.blob, 'light-notes-backup.zip')
-      if (exportReady.onclose === cleanup) feedback(tr('已发起保存，请检查目标位置。', 'Save requested. Check the destination.'))
-    } catch {
-      if (exportReady.onclose === cleanup) feedback(tr('保存失败，请重试或复制合并 Markdown。', 'Save failed. Retry or copy merged Markdown.'), 'error')
-    } finally { if (exportReady.onclose === cleanup) zipButton.disabled = false }
-  }
-  copyButton.onclick = async () => {
-    copyButton.disabled = true
-    const copied = await copyText(backup.merged)
-    if (exportReady.onclose !== cleanup) return
-    copyButton.disabled = false
-    if (copied) feedback(tr('合并 Markdown 已复制', 'Merged Markdown copied'), 'copied')
-    else showText(backup.merged)
-  }
+  try {
+    await nt.ui.dialog('export', { title: tr('保留笔记内容', 'Keep note text'), args: { recoveryKey: key } })
+  } finally { await nt.storage.remove(key).catch(() => {}) }
 }
 
 async function prepareExport() {
   if (busy) return
   busy = true
-  byId('app').inert = true
   const progress = byId('preparing')
   const delay = window.setTimeout(() => { progress.hidden = false }, 200)
   try {
     if (!(await flush())) return
-    const notes = await book.snapshot()
-    showBackup({ blob: zipEntries(exportEntries(notes, book.catalog)), merged: mergedExport(notes, book.catalog), count: notes.length })
-  } catch (e) {
-    await nt.ui.toast(e instanceof Error && e.message === 'storage_changed'
-      ? tr('笔记在读取时发生变化，请稍后重试。', 'Notes changed while reading. Try again.')
-      : tr('备份读取失败，未生成文件。', 'Backup read failed; no file was generated.'))
+    await nt.ui.dialog('export', { title: tr('导出全部笔记', 'Export all notes') })
+  } catch {
+    await nt.ui.toast(tr('无法打开导出窗口，请稍后重试。', 'Could not open export. Try again.'))
   } finally {
     clearTimeout(delay)
     progress.hidden = true
-    byId('app').inert = false
     busy = false
   }
 }
@@ -289,7 +237,8 @@ function displayNoteTags() {
   if (!note) return
   const tags = book.catalog.items.filter(t => note.tagIds?.includes(t.id))
   renderTags(noteTags, tags, id => {
-    if (!editing) return filterBy(id)
+    // Reading view: tags open editing just like the title and body do.
+    if (!editing) { beginEditing(title); return }
     if (busy || menuOpen) return
     book.setTags((book.current?.tagIds ?? []).filter(other => other !== id))
     displayNoteTags()
@@ -582,9 +531,7 @@ function render() {
   if (split || (!managerOpen && !book.current)) {
     offBack?.()
     offBack = undefined
-  } else if (!offBack) {
-    offBack = nt.ui.onBack(() => { offBack = undefined; void (managerOpen ? leaveManager() : back()) })
-  }
+  } else if (!offBack) watchBack()
   if (!byId('library').hidden) list()
   showNote()
 }
@@ -659,6 +606,11 @@ async function back() {
   }
 }
 
+function watchBack() {
+  offBack?.()
+  offBack = nt.ui.onBack(() => { offBack = undefined; routeBack() })
+}
+
 async function openManager(at: HTMLElement) {
   if (busy || !await flush()) return
   managerReturn = at
@@ -669,28 +621,27 @@ async function openManager(at: HTMLElement) {
   enter(tagsPage, wide.matches ? 6 : 16)
 }
 
-async function leaveManager(tagId?: string) {
+function routeBack() {
+  if (managerOpen) {
+    void (async () => {
+      if (await tagManager.back()) {
+        // Back closes an inline editor first; listen again for leaving the page.
+        if (managerOpen && !offBack) watchBack()
+        return
+      }
+      await leaveManager()
+    })()
+  } else void back()
+}
+
+async function leaveManager() {
   if (busy) return
   busy = true
   try {
-    if (!await tagManager.close()) {
-      render()
-      byId('tagList').querySelector<HTMLInputElement>('.tags-editor:not([hidden]) .tags-name-input')?.focus()
-      return
-    }
+    if (!await tagManager.close()) return
     managerOpen = false
-    if (tagId) {
-      selectedTag = tagId
-      query.value = ''
-      editing = false
-      if (wide.matches) {
-        book.current = ordered(book.saved.values()).find(note => note.tagIds?.includes(tagId)) ?? book.current
-      } else book.current = undefined
-      listScroll = 0
-    }
     render()
-    if (tagId) results.scrollTop = 0
-    else results.scrollTop = listScroll
+    results.scrollTop = listScroll
     if (wide.matches && book.saved.size) {
       enter(byId('library'), -12)
       enter(byId('detail'), -12)
@@ -699,8 +650,6 @@ async function leaveManager(tagId?: string) {
     managerReturn = undefined
   } finally { busy = false }
 }
-
-const viewTag = (id: string) => leaveManager(id)
 
 async function removeNote(note: Note, discard: boolean) {
   const active = book.current?.id === note.id
@@ -713,7 +662,7 @@ async function removeNote(note: Note, discard: boolean) {
   if (!discard && !confirmed) return
   const message = discard ? tr('放弃未保存的修改？', 'Discard unsaved changes?')
     : tr(`删除「${nameOf(note).slice(0, 60)}」？`, `Delete “${nameOf(note).slice(0, 60)}”?`)
-  if (!(await confirmDialog(message)) || !book.get(note.id)) return
+  if (!(await nt.ui.confirm(message)) || !book.get(note.id)) return
   if (active && (book.current?.id !== note.id || (discard && book.current !== note))) return
   busy = true
   if (active) clearTimeout(saveTimer)
@@ -735,7 +684,7 @@ async function removeNote(note: Note, discard: boolean) {
   } catch (e) {
     if (active && book.dirty) void flush()
     if (confirmed && e instanceof Error && e.message === 'delete_unverified') {
-      showBackup(noteMarkdown(confirmed), tr('无法确认删除结果，请先复制下方内容。', 'Could not verify deletion. Copy the text below to keep it.'))
+      await showRecovery(noteMarkdown(confirmed))
       return
     }
     await nt.ui.toast(e instanceof Error && e.message === 'delete_conflict'
@@ -832,7 +781,7 @@ async function actions(id: string, at: HTMLElement) {
     if (action === 'copy') {
       const text = noteMarkdown(note)
       if (await copyText(text)) await nt.ui.toast(tr('已复制', 'Copied'))
-      else showBackup(text)
+      else await showRecovery(text)
     } else if (action === 'star') {
       if (id === book.current?.id) {
         change({ starred: !target.starred })
@@ -909,7 +858,6 @@ for (const at of [libraryMore, byId('emptyMore')]) at.onclick = () => void libra
 star.onclick = () => { if (book.current) change({ starred: !book.current.starred }) }
 byId('retry').onclick = flush
 byId('capacityClose').onclick = () => { capacityInfo.hidden = true }
-byId('exportClose').onclick = () => exportReady.close()
 title.oninput = () => change({ title: title.value })
 title.onkeydown = e => {
   if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); editor.focus() }
@@ -958,7 +906,7 @@ document.addEventListener('click', e => {
   const fromField = pressedInField
   pressedInField = false
   if (!editing || menuOpen || fromField || !(e.target instanceof Element)) return
-  if (e.target.closest('#editor, #title, #noteTags, #tagFilters, #star, #more, #problem, #add, nt-row, #libraryMore, #capacityInfo, #exportReady')) return
+  if (e.target.closest('#editor, #title, #noteTags, #tagFilters, #star, #more, #problem, #add, nt-row, #libraryMore, #capacityInfo')) return
   void finishEditing()
 }, true)
 document.addEventListener('keydown', e => {

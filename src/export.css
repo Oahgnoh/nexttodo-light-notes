@@ -1,0 +1,43 @@
+[hidden] { display: none !important; }
+html { min-height: 0; background: transparent; }
+body { margin: 0; min-width: 0; color: var(--nt-text); background: transparent; overflow-x: hidden; }
+.export {
+  display: flex; flex-direction: column; gap: 14px; width: 100%; max-width: 480px; margin: 0 auto;
+  padding: 8px 20px 12px;
+}
+.export-lead { margin: 0; color: var(--nt-text-variant); font-size: 14px; line-height: 1.6; overflow-wrap: anywhere; }
+.export-lead:empty { display: none; }
+.export-actions { display: flex; flex-direction: column; gap: 8px; }
+.export-button {
+  display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 48px;
+  padding: 8px 16px; border: 0; border-radius: var(--nt-radius-button, 12px); white-space: normal;
+  font: inherit; font-size: 15px; font-weight: 600; line-height: 1.35;
+}
+.export-button nt-icon { flex: none; pointer-events: none; }
+.export-primary { background: var(--nt-primary); color: var(--nt-on-primary); }
+.export-secondary { background: var(--nt-secondary-container, var(--nt-surface-container)); color: var(--nt-on-secondary-container, var(--nt-primary)); }
+.export-button:disabled { opacity: .45; }
+.export-button:focus-visible { outline: 2px solid var(--nt-primary); outline-offset: 2px; }
+.export-status { min-height: 0; margin: -4px 0 0; color: var(--nt-text-variant); font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
+.export-status:empty { display: none; }
+.export-status[data-state="saved"] { color: var(--nt-success); }
+.export-status[data-state="error"] { color: var(--nt-error); }
+.export-manual { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.export-manual > span { color: var(--nt-text-variant); font-size: 13px; font-weight: 600; }
+.export-manual textarea {
+  width: 100%; min-width: 0; height: min(34vh, 220px); min-height: 120px; padding: 9px 11px; resize: vertical;
+  border: 1px solid var(--nt-outline-variant); border-radius: var(--nt-radius-small);
+  background: var(--nt-surface-container); color: var(--nt-text); font: inherit; font-size: 14px; line-height: 1.55;
+}
+.export-manual textarea:focus { border-color: var(--nt-primary); outline: none; }
+@media (pointer: fine) {
+  .export-button { min-height: 42px; }
+}
+@media (hover: hover) {
+  .export-button:not(:disabled):hover { filter: brightness(1.04); }
+  .export-secondary:not(:disabled):hover { filter: brightness(.97); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .export-button { transition: background-color .16s ease, filter .16s ease, transform .12s ease; }
+  .export-button:not(:disabled):active { transform: scale(.985); }
+}
