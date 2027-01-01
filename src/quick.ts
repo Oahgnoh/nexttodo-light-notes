@@ -1,6 +1,6 @@
 import { quickNote } from './notes'
 import { emptyCatalog, readCatalog, saveCatalog, withTags } from './tags'
-import { renderTags, tagDialog } from './tag-ui'
+import { renderTags, tagPicker } from './tag-ui'
 
 const byId = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T
 const title = byId<HTMLInputElement>('quickTitle')
@@ -26,29 +26,30 @@ function displayTags() {
     if (picking || saving || closing) return
     tagIds = tagIds.filter(other => other !== id)
     displayTags()
-  }, () => void pickTags())
+  }, at => void pickTags(at))
 }
 
-async function pickTags() {
-  if (picking || saving || closing) return
+async function pickTags(at: HTMLElement) {
+  if (picking || saving || closing || !at.isConnected) return
   picking = true
   updateButtons()
   try {
     catalog = await readCatalog(nt.storage)
-    const result = await tagDialog({
-      catalog, selected: tagIds,
+    await tagPicker({
+      catalog, selected: tagIds, at,
       save: async (expected, next) => {
         await saveCatalog(nt.storage, expected, next)
         catalog = next
       },
+      onSelect: ids => { tagIds = ids },
     })
-    if (result?.ids) tagIds = result.ids
     displayTags()
   } catch {
     await nt.ui.toast(tr('无法读取标签，请稍后重试。', 'Could not load tags. Try again later.'))
   } finally {
     picking = false
     updateButtons()
+    tagField.querySelector<HTMLElement>('.tag-add')?.focus({ preventScroll: true })
   }
 }
 

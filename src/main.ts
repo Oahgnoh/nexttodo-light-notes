@@ -1,7 +1,7 @@
 import { Notebook, ordered, noteSummary, noteMarkdown, listDateKind, capacityLevel, STORAGE_LIMIT, exportEntries, mergedExport, zipEntries, type CapacityLevel, type Note } from './notes'
 import { noteGestures } from './gestures'
 import { tagIndex, type Tag } from './tags'
-import { renderTags, tagDialog, tagDot, tagPill } from './tag-ui'
+import { renderTags, tagPicker, tagDot, tagPill } from './tag-ui'
 
 const book = new Notebook(nt.storage)
 const byId = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T
@@ -50,6 +50,7 @@ let listScroll = 0
 let menuOpen = false
 let tagsOpen = false
 let selectedTag: string | undefined
+let startupItem = nt.context.item
 let smallDate: Intl.DateTimeFormat, clock: Intl.DateTimeFormat, fullDate: Intl.DateTimeFormat
 let capacityNotice: CapacityLevel = 'ok'
 
@@ -283,11 +284,11 @@ function displayNoteTags() {
     book.setTags((book.current?.tagIds ?? []).filter(other => other !== id))
     displayNoteTags()
     changed()
-  }, editing ? () => void openTags(true) : undefined)
+  }, editing ? at => void openTags(at) : undefined)
 }
 
-async function openTags(picker: boolean) {
-  if (tagsOpen || busy || (picker && (menuOpen || !book.current))) return
+async function openTags(at: HTMLElement) {
+  if (tagsOpen || menuOpen || busy || !book.current || !at.isConnected) return
   if (book.tagError) {
     await nt.ui.toast(tr('标签库读取失败，未修改标签。', 'Could not read tags. No changes made.'))
     return
@@ -295,27 +296,29 @@ async function openTags(picker: boolean) {
   const current = book.current
   tagsOpen = menuOpen = true
   try {
-    const result = await tagDialog({
+    await tagPicker({
       catalog: book.catalog,
       counts: tagIndex(book.catalog.items, book.saved.values()).counts,
-      selected: picker ? current?.tagIds ?? [] : undefined,
+      selected: current.tagIds ?? [],
+      at,
       save: (expected, next) => book.updateCatalog(expected, next),
+      onSelect: ids => {
+        if (book.current?.id !== current.id) return
+        book.setTags(ids)
+        changed()
+      },
     })
-    if (picker && result?.ids && current && book.current?.id === current.id) {
-      book.setTags(result.ids)
-      changed()
-    }
-    if (result?.filter) {
-      query.value = ''
-      selectedTag = result.filter
-      results.scrollTop = 0
-    }
-    render()
-    announceCapacity()
   } finally {
     tagsOpen = menuOpen = false
-    // Pick up storage events deferred while the modal owned the back stack.
-    void refresh()
+    displayNoteTags()
+    noteTags.querySelector<HTMLElement>('.tag-add')?.focus({ preventScroll: true })
+    // Pick up storage events deferred while the picker owned the back stack.
+    // A refresh can redraw the labels, so put focus back if that replaced the button.
+    void refresh().then(() => {
+      if (editing && !menuOpen && !tagsOpen && (!document.activeElement || document.activeElement === document.body)) {
+        noteTags.querySelector<HTMLElement>('.tag-add')?.focus({ preventScroll: true })
+      }
+    })
   }
 }
 
@@ -803,7 +806,9 @@ async function libraryActions(at: HTMLElement) {
       { value: 'export', label: tr('导出全部笔记', 'Export all notes') },
     ], at)
     if (action === 'tags') {
-      await openTags(false)
+      if (!await flush()) return
+      try { await nt.ui.go('page', { id: 'tags' }) }
+      catch { await nt.ui.toast(tr('无法打开标签管理，请重试。', 'Could not open tag management. Try again.')) }
     } else if (action === 'capacity') {
       updateCapacityInfo()
       capacityInfo.hidden = false
@@ -820,6 +825,11 @@ async function refresh() {
   if (tagsOpen) return
   try {
     if (!await book.refresh()) return
+    if (startupItem !== undefined) {
+      const item = startupItem
+      startupItem = undefined
+      if (item.startsWith('tag:') && item.length > 4) selectedTag = item.slice(4)
+    }
     if (!ready) { ready = true; translate() }
     announceCapacity()
   } catch {
