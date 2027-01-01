@@ -1,6 +1,6 @@
 # Light Notes
 
-Keep Markdown notes, reading highlights and checklists inside NextTodo. Text only, with no image uploads, task access or extra permissions.
+Organize Markdown notes, reading highlights and checklists with colored tags inside NextTodo. No image uploads, task access or extra permissions.
 
 ## How to use
 
@@ -13,6 +13,8 @@ Keep Markdown notes, reading highlights and checklists inside NextTodo. Text onl
 
 ## FAQ
 
+**How do tags work?** While editing or using Quick note, choose **＋ Add tags** below the title. Search, select multiple tags or create a new one. Choose **Done** to apply; the × removes a tag from this note only. Colored tags appear in the list and reading view. Tap a tag or scroll the filter bar below search to filter by a tag or **Untagged**; search titles and text within the selection. Open **… → Manage tags** from the list to rename, recolor, view a tag’s notes or delete it. Use **Select** to recolor or delete several at once. Deleting tags never deletes notes. Remember to choose **Save** in Quick note. Tags are separate from Markdown; typing `#work` does not create a tag. Organizing tags changes neither the note’s edit time nor its copied Markdown. ZIP backups include tag IDs in each note’s metadata comment and the tag library, including unused tags, in `tags.json`. Merged Markdown includes the library in a trailing comment. Existing notes need no conversion. Avoid editing the tag library on multiple devices at once.
+
 **Where are notes saved?** NextTodo saves notes in plugin storage. Saved appears briefly. If you see Unsaved, retry or copy your text before leaving. When account sync is enabled, notes sync with it. Avoid editing one note on multiple devices at once.
 
-**How much can I store?** Notes share 1 MB (1,048,576 bytes). Storage estimate in the list’s … menu counts UTF-8 bytes of keys and JSON values last read or saved, excluding unsaved drafts. A brief notice appears at 80% and a backup warning at 95%. Markdown images display as alt text only. Back up important notes before uninstalling.
+**How much can I store?** Notes and tags share 1 MB (1,048,576 bytes). Storage estimate in the list’s … menu counts UTF-8 bytes of keys and JSON values last read or saved, excluding unsaved drafts. A brief notice appears at 80% and a backup warning at 95%. Markdown images display as alt text only. Back up important notes before uninstalling.

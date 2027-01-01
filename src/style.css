@@ -1,3 +1,4 @@
+@import './tags.css';
 [hidden] { display: none !important; }
 html, body { height: 100%; overflow: hidden; }
 body { display: flex; flex-direction: column; }
@@ -40,6 +41,19 @@ button:focus-visible { outline: 2px solid var(--nt-primary); outline-offset: -2p
 input::placeholder { color: var(--nt-text-variant); opacity: .82; }
 #query:focus { border-color: var(--nt-primary); }
 .search:focus-within > nt-icon { color: var(--nt-primary); }
+#tagFilters {
+  display: flex; align-items: center; gap: 6px; flex: none; padding: 6px var(--inset); font-size: 13px;
+  overflow-x: auto; overscroll-behavior-x: contain; scroll-padding-inline: var(--inset);
+}
+#tagFilters nt-chip { flex: none; max-width: 80%; }
+#tagFilters .tag-name { max-width: 144px; }
+#tagFilters .tag-number { color: inherit; opacity: .75; font-size: 12px; }
+#noteTags { margin: 5px 0 9px; }
+.row-tags { display: flex; gap: 5px; align-items: center; padding: 2px 0 4px; margin: 2px 0 0 var(--lead); }
+.row-tags .tag-pill { font-size: 12px; min-height: 26px; gap: 5px; padding: 2px 9px; }
+.row-tags .tag-pill:only-child { max-width: 100%; }
+.row-tags .tag-extra { font-size: 12px; color: var(--nt-text-variant); flex: none; }
+.row-tags .tag-pill:active { background-color: var(--nt-press); }
 nt-button, button { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
 #results { --divider: var(--nt-separator-inset); --lead: 0px; --star-size: 15px; --gap: 8px; }
 #stars { --lead: calc(var(--star-size) + var(--gap)); }

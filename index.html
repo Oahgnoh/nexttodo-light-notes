@@ -23,6 +23,7 @@
           <nt-button id="add"><nt-icon name="plus" size="18"></nt-icon><span id="new"></span></nt-button>
           <button type="button" class="icon-button" id="libraryMore" aria-haspopup="menu"><nt-icon name="ellipsis"></nt-icon></button>
         </div>
+        <div id="tagFilters" role="group" hidden></div>
         <div id="results" class="scroll">
           <nt-card id="stars" hidden></nt-card>
           <nt-card id="recent" hidden></nt-card>
@@ -45,6 +46,7 @@
                 </button>
                 <button type="button" class="icon-button" id="more" aria-haspopup="menu"><nt-icon name="ellipsis"></nt-icon></button>
               </div>
+              <div id="noteTags" class="tag-field" hidden></div>
               <div class="meta"><span id="date"></span><span id="count"></span><span id="status" role="status"></span></div>
             </header>
             <nt-editor id="editor" tools="check bullet number outdent indent bold mark strike italic underline | undo done" hidden></nt-editor>

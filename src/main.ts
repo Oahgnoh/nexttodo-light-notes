@@ -1,5 +1,7 @@
 import { Notebook, ordered, noteSummary, noteMarkdown, listDateKind, capacityLevel, STORAGE_LIMIT, exportEntries, mergedExport, zipEntries, type CapacityLevel, type Note } from './notes'
 import { noteGestures } from './gestures'
+import { tagIndex, type Tag } from './tags'
+import { renderTags, tagDialog, tagDot, tagPill } from './tag-ui'
 
 const book = new Notebook(nt.storage)
 const byId = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T
@@ -18,6 +20,8 @@ const page = byId('page')
 const saveStatus = byId('status')
 const noText = byId('noText')
 const results = byId('results')
+const filters = byId('tagFilters')
+const noteTags = byId('noteTags')
 const star = byId('star')
 const libraryMore = byId('libraryMore')
 const capacityInfo = byId('capacityInfo')
@@ -44,6 +48,8 @@ let refreshTimer: number | undefined
 let offBack: (() => void) | undefined
 let listScroll = 0
 let menuOpen = false
+let tagsOpen = false
+let selectedTag: string | undefined
 let smallDate: Intl.DateTimeFormat, clock: Intl.DateTimeFormat, fullDate: Intl.DateTimeFormat
 let capacityNotice: CapacityLevel = 'ok'
 
@@ -84,6 +90,7 @@ function translate() {
   query.placeholder = tr('搜索笔记', 'Search notes')
   query.setAttribute('aria-label', query.placeholder)
   label(byId('clearQuery'), tr('清空搜索', 'Clear search'))
+  filters.setAttribute('aria-label', tr('按标签筛选', 'Filter by tag'))
   title.placeholder = tr('标题（可选）', 'Title (optional)')
   title.setAttribute('aria-label', title.placeholder)
   editor.setAttribute('placeholder', tr('写点什么… 支持 Markdown', 'Start writing… Markdown supported'))
@@ -205,7 +212,7 @@ async function prepareExport() {
   try {
     if (!(await flush())) return
     const notes = await book.snapshot()
-    showBackup({ blob: zipEntries(exportEntries(notes)), merged: mergedExport(notes), count: notes.length })
+    showBackup({ blob: zipEntries(exportEntries(notes, book.catalog)), merged: mergedExport(notes, book.catalog), count: notes.length })
   } catch (e) {
     await nt.ui.toast(e instanceof Error && e.message === 'storage_changed'
       ? tr('笔记在读取时发生变化，请稍后重试。', 'Notes changed while reading. Try again.')
@@ -215,6 +222,100 @@ async function prepareExport() {
     progress.hidden = true
     byId('app').inert = false
     busy = false
+  }
+}
+
+function filterBy(id?: string) {
+  selectedTag = id
+  listScroll = 0
+  if (!wide.matches && book.current) void back()
+  else search()
+}
+
+function showFilters(index: ReturnType<typeof tagIndex>) {
+  if (!index.sorted.length || (selectedTag && !index.byId.has(selectedTag))) selectedTag = undefined
+  filters.hidden = !index.sorted.length
+  const chips = new Map(Array.from(filters.children, child => [child.getAttribute('data-tag') ?? undefined, child]))
+  const all = tr('全部', 'All')
+  const none = tr('无标签', 'Untagged')
+  const options: (Tag | undefined)[] = [undefined, ...index.sorted, { id: '', name: none, color: 'gray' }]
+  let reveal: Element | undefined
+  for (const [i, tag] of options.entries()) {
+    const id = tag?.id
+    const chip = chips.get(id) ?? document.createElement('nt-chip')
+    chips.delete(id)
+    if (!chip.firstChild) {
+      if (tag) chip.setAttribute('data-tag', tag.id)
+      if (id) chip.append(tagDot(tag!))
+      for (const cls of ['tag-name', 'tag-number']) {
+        const part = document.createElement('span')
+        part.className = cls
+        chip.append(part)
+      }
+      chip.addEventListener('click', () => filterBy(selectedTag === id ? undefined : id))
+    }
+    if (id) (chip.firstElementChild as HTMLElement).dataset.color = tag!.color
+    setText(chip.querySelector('.tag-name')!, tag?.name ?? all)
+    setText(chip.lastElementChild!, String(tag ? index.counts.get(tag.id) : book.saved.size))
+    const on = id === selectedTag
+    if (on && !chip.hasAttribute('selected')) reveal = chip
+    chip.toggleAttribute('selected', on)
+    if (filters.children[i] !== chip) filters.insertBefore(chip, filters.children.item(i))
+  }
+  for (const old of chips.values()) old.remove()
+  reveal?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+}
+
+// Allow a vertical wheel to reach the end of the horizontal filter strip.
+filters.addEventListener('wheel', e => {
+  if (e.ctrlKey || e.shiftKey || e.deltaX || !e.deltaY || filters.scrollWidth <= filters.clientWidth) return
+  e.preventDefault()
+  filters.scrollLeft += e.deltaY * (e.deltaMode === 1 ? 16 : 1)
+}, { passive: false })
+
+function displayNoteTags() {
+  const note = book.current
+  if (!note) return
+  const tags = book.catalog.items.filter(t => note.tagIds?.includes(t.id))
+  renderTags(noteTags, tags, id => {
+    if (!editing) return filterBy(id)
+    if (busy || menuOpen) return
+    book.setTags((book.current?.tagIds ?? []).filter(other => other !== id))
+    displayNoteTags()
+    changed()
+  }, editing ? () => void openTags(true) : undefined)
+}
+
+async function openTags(picker: boolean) {
+  if (tagsOpen || busy || (picker && (menuOpen || !book.current))) return
+  if (book.tagError) {
+    await nt.ui.toast(tr('标签库读取失败，未修改标签。', 'Could not read tags. No changes made.'))
+    return
+  }
+  const current = book.current
+  tagsOpen = menuOpen = true
+  try {
+    const result = await tagDialog({
+      catalog: book.catalog,
+      counts: tagIndex(book.catalog.items, book.saved.values()).counts,
+      selected: picker ? current?.tagIds ?? [] : undefined,
+      save: (expected, next) => book.updateCatalog(expected, next),
+    })
+    if (picker && result?.ids && current && book.current?.id === current.id) {
+      book.setTags(result.ids)
+      changed()
+    }
+    if (result?.filter) {
+      query.value = ''
+      selectedTag = result.filter
+      results.scrollTop = 0
+    }
+    render()
+    announceCapacity()
+  } finally {
+    tagsOpen = menuOpen = false
+    // Pick up storage events deferred while the modal owned the back stack.
+    void refresh()
   }
 }
 
@@ -229,7 +330,12 @@ function newRow(id: string) {
   const sub = document.createElement('span')
   sub.slot = 'sub'
   sub.className = 'snippet'
-  el.append(line, sub)
+  const tags = document.createElement('span')
+  tags.slot = 'sub'
+  tags.className = 'row-tags'
+  // Native rows translate Space and Enter into an open-note action.
+  tags.onkeydown = e => e.stopPropagation()
+  el.append(line, sub, tags)
   return el
 }
 
@@ -244,7 +350,7 @@ function setMatch(el: HTMLElement, text: string, key: string) {
   el.replaceChildren(text.slice(0, at), hit, text.slice(at + key.length))
 }
 
-function updateRow(el: HTMLElement, n: Note, key: string, now: Date) {
+function updateRow(el: HTMLElement, n: Note, key: string, now: Date, tags: Tag[]) {
   el.toggleAttribute('chevron', !wide.matches)
   if (wide.matches && book.current?.id === n.id) el.setAttribute('aria-current', 'true')
   else el.removeAttribute('aria-current')
@@ -260,14 +366,29 @@ function updateRow(el: HTMLElement, n: Note, key: string, now: Date) {
     : (kind === 'today' ? clock : kind === 'full' ? fullDate : smallDate).format(n.updated))
   const sub = el.querySelector<HTMLElement>('.snippet')!
   sub.hidden = !summary
-  el.toggleAttribute('data-compact', !summary)
+  el.toggleAttribute('data-compact', !summary && !tags.length)
   setMatch(sub, summary, key)
+  const strip = el.querySelector<HTMLElement>('.row-tags')!
+  strip.hidden = !tags.length
+  const signature = JSON.stringify([nt.context.language, tags.length, ...tags.slice(0, 2)])
+  if (strip.dataset.signature !== signature) {
+    strip.dataset.signature = signature
+    strip.replaceChildren(...tags.slice(0, 2).map(t => tagPill(t, () => filterBy(t.id))))
+    if (tags.length > 2) {
+      const extra = document.createElement('span')
+      extra.className = 'tag-extra'
+      extra.textContent = `+${tags.length - 2}`
+      strip.append(extra)
+    }
+  }
 }
 
 function list(followMove = false) {
   const key = query.value.trim().toLowerCase()
   const now = new Date()
-  const notes = ordered(book.saved.values(), key)
+  const index = tagIndex(book.catalog.items, book.saved.values())
+  showFilters(index)
+  const notes = ordered(book.saved.values(), key).filter(n => index.matches(n, selectedTag))
   let moved: HTMLElement | undefined
   // Keep native rows alive across save echoes, so focus and long presses survive.
   const rows = new Map(Array.from(results.querySelectorAll<HTMLElement>('nt-row'), el => [el.dataset.note!, el]))
@@ -280,7 +401,7 @@ function list(followMove = false) {
     items.forEach((note, i) => {
       const el = rows.get(note.id) ?? newRow(note.id)
       rows.delete(note.id)
-      updateRow(el, note, key, now)
+      updateRow(el, note, key, now, index.visible(note).map(id => index.byId.get(id)!))
       if (group.children[i] !== el) {
         group.insertBefore(el, group.children.item(i))
         if (followMove && el.hasAttribute('aria-current')) moved = el
@@ -288,7 +409,8 @@ function list(followMove = false) {
     })
   }
   for (const el of rows.values()) el.remove()
-  byId('missing').hidden = !!notes.length || !query.value.trim()
+  byId('missing').hidden = !!notes.length || (!query.value.trim() && selectedTag === undefined)
+  setText(byId('hint'), selectedTag !== undefined ? tr('换个标签或清空筛选试试', 'Try another tag or clear the filter') : tr('换个关键词试试', 'Try another search'))
   moved?.scrollIntoView({ block: 'nearest' })
 }
 
@@ -314,6 +436,7 @@ function status(saved = false) {
 function showNote() {
   const n = book.current
   if (!n) return
+  displayNoteTags()
   title.hidden = editor.hidden = !editing
   heading.hidden = editing || !n.title.trim()
   addTitle.hidden = editing || !heading.hidden
@@ -463,7 +586,9 @@ async function flush() {
     return true
   } catch (e) {
     const code = (e as { code?: string })?.code
-    error = code === 'too_fast' ? tr('保存过于频繁，请稍后重试。', 'Too many writes. Try again shortly.')
+    error = e instanceof Error && e.message === 'note_conflict'
+      ? tr('笔记已在别处更改。请放弃未保存的修改，刷新后再添加标签。', 'Note changed elsewhere. Discard unsaved changes and refresh before tagging.')
+      : code === 'too_fast' ? tr('保存过于频繁，请稍后重试。', 'Too many writes. Try again shortly.')
       : tr('保存失败，请检查存储空间或复制笔记。', 'Save failed. Check storage or copy this note.')
     return false
   } finally {
@@ -474,6 +599,10 @@ async function flush() {
 let lastSave = 0
 function change(fields: Parameters<Notebook['change']>[0]) {
   book.change(fields)
+  changed()
+}
+
+function changed() {
   if (!book.dirty) error = ''
   status()
   clearTimeout(saveTimer)
@@ -491,6 +620,7 @@ async function openNote(id?: string) {
     listScroll = id ? results.scrollTop : 0
     if (!id) {
       query.value = ''
+      selectedTag = undefined
       book.current = { id: nt.id(), title: '', body: '', updated: Date.now(), starred: false }
     } else book.current = book.saved.get(id)
     editing = !id
@@ -532,7 +662,10 @@ async function removeNote(note: Note, discard: boolean) {
   if (active) clearTimeout(saveTimer)
   byId('app').inert = active
   try {
-    if (discard) await book.discard(note)
+    if (discard) {
+      await book.discard(note)
+      await book.refresh()
+    }
     else await book.remove(note.id, confirmed)
     if (active) {
       error = ''
@@ -557,6 +690,7 @@ async function removeNote(note: Note, discard: boolean) {
 
 const actionIcons: Record<string, string> = {
   copy: 'copy', star: 'star', discard: 'undo-2', delete: 'trash-2', capacity: 'info', export: 'download',
+  tags: 'tag',
 }
 
 // nt.ui.choose only accepts plain labels, so it cannot mark the destructive item.
@@ -664,10 +798,13 @@ async function libraryActions(at: HTMLElement) {
   at.toggleAttribute('data-menu', true)
   try {
     const action = await chooseAction([
+      { value: 'tags', label: tr('标签管理', 'Manage tags') },
       { value: 'capacity', label: tr('容量估算', 'Storage estimate') },
       { value: 'export', label: tr('导出全部笔记', 'Export all notes') },
     ], at)
-    if (action === 'capacity') {
+    if (action === 'tags') {
+      await openTags(false)
+    } else if (action === 'capacity') {
       updateCapacityInfo()
       capacityInfo.hidden = false
     } else if (action === 'export') {
@@ -680,6 +817,7 @@ async function libraryActions(at: HTMLElement) {
 }
 
 async function refresh() {
+  if (tagsOpen) return
   try {
     if (!await book.refresh()) return
     if (!ready) { ready = true; translate() }
@@ -757,7 +895,7 @@ document.addEventListener('click', e => {
   const fromField = pressedInField
   pressedInField = false
   if (!editing || menuOpen || fromField || !(e.target instanceof Element)) return
-  if (e.target.closest('#editor, #title, #star, #more, #problem, #add, nt-row, #libraryMore, #capacityInfo, #exportReady')) return
+  if (e.target.closest('#editor, #title, #noteTags, #tagFilters, #star, #more, #problem, #add, nt-row, #libraryMore, #capacityInfo, #exportReady')) return
   void finishEditing()
 }, true)
 document.addEventListener('keydown', e => {

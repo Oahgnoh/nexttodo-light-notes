@@ -1,0 +1,91 @@
+import type { Nt } from '@nexttodo/plugin'
+
+export const catalogKey = 'tags'
+export const colors = ['blue', 'teal', 'green', 'orange', 'red', 'purple', 'pink', 'gray'] as const
+export type Color = typeof colors[number]
+export type Tag = { id: string; name: string; color: Color }
+// A missing tag may simply be late arriving from another device. Only an explicit
+// deletion authorizes removing the ID from a note on its next normal write.
+export type Catalog = { items: Tag[]; removed: string[] }
+export const emptyCatalog = (): Catalog => ({ items: [], removed: [] })
+export const nameKey = (name: string) => name.trim().normalize('NFC').toLowerCase()
+export const nameLimit = 32
+export type Tagged = { tagIds?: string[] }
+
+export function validIds(ids: unknown): ids is string[] {
+  return Array.isArray(ids) && ids.every(id => typeof id === 'string' && !!id) && new Set(ids).size === ids.length
+}
+
+export function parseCatalog(value: unknown): Catalog {
+  if (value === undefined) return emptyCatalog()
+  const c = value as Catalog
+  if (!c || !Array.isArray(c.items) || !validIds(c.removed)) throw new Error('invalid_tags')
+  const ids = new Set(c.removed)
+  const names = new Set<string>()
+  for (const tag of c.items) {
+    if (!tag || typeof tag.id !== 'string' || !tag.id || ids.has(tag.id) || typeof tag.name !== 'string'
+        || !tag.name.trim() || tag.name.length > nameLimit || names.has(nameKey(tag.name))
+        || !colors.includes(tag.color)) throw new Error('invalid_tags')
+    ids.add(tag.id)
+    names.add(nameKey(tag.name))
+  }
+  return c
+}
+
+export function sameIds(a: string[] = [], b: string[] = []) {
+  return a.length === b.length && a.every((id, i) => id === b[i])
+}
+
+export function sameCatalog(a: Catalog, b: Catalog) {
+  return sameIds(a.removed, b.removed) && a.items.length === b.items.length && a.items.every((tag, i) => {
+    const other = b.items[i]
+    return tag.id === other.id && tag.name === other.name && tag.color === other.color
+  })
+}
+
+export function deleteTags(catalog: Catalog, ids: Set<string>): Catalog {
+  const removed = catalog.items.filter(t => ids.has(t.id)).map(t => t.id)
+  return { items: catalog.items.filter(t => !ids.has(t.id)), removed: [...catalog.removed, ...removed] }
+}
+
+export async function readCatalog(storage: Nt['storage']) {
+  return parseCatalog(await storage.get(catalogKey))
+}
+
+// One write per operation, including a batch. Reject stale dialogs instead of
+// silently overwriting a catalog that changed while the user was organizing it.
+export async function saveCatalog(storage: Nt['storage'], expected: Catalog, next: Catalog) {
+  parseCatalog(next)
+  if (!sameCatalog(await readCatalog(storage), expected)) throw new Error('tag_conflict')
+  if (!sameCatalog(expected, next)) await storage.set(catalogKey, next)
+}
+
+export function withTags<T extends Tagged>(note: T, ids: string[]): T {
+  if (sameIds(note.tagIds, ids) && (ids.length || !note.tagIds)) return note
+  const next = { ...note }
+  if (ids.length) next.tagIds = [...new Set(ids)]
+  else delete next.tagIds
+  return next
+}
+
+export function cleanTags<T extends Tagged>(note: T, catalog: Catalog) {
+  if (!note.tagIds || !catalog.removed.length) return note
+  const removed = new Set(catalog.removed)
+  return withTags(note, note.tagIds.filter(id => !removed.has(id)))
+}
+
+export function tagIndex(tags: Tag[], notes: Iterable<Tagged>) {
+  const byId = new Map(tags.map(tag => [tag.id, tag]))
+  const counts = new Map(tags.map(tag => [tag.id, 0]))
+  // undefined means all, the empty ID means no visible tags.
+  counts.set('', 0)
+  const visible = (note: Tagged) => (note.tagIds ?? []).filter(id => byId.has(id))
+  for (const note of notes) {
+    const ids = visible(note)
+    if (!ids.length) ids.push('')
+    for (const id of ids) counts.set(id, counts.get(id)! + 1)
+  }
+  const sorted = tags.slice().sort((a, b) => counts.get(b.id)! - counts.get(a.id)! || a.name.localeCompare(b.name))
+  const matches = (note: Tagged, id?: string) => id === undefined || (id ? visible(note).includes(id) : !visible(note).length)
+  return { byId, counts, sorted, visible, matches }
+}

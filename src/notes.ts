@@ -1,6 +1,7 @@
 import type { Nt } from '@nexttodo/plugin'
+import { catalogKey, cleanTags, emptyCatalog, parseCatalog, sameCatalog, sameIds, saveCatalog, validIds, withTags, type Catalog, type Tagged } from './tags.ts'
 
-export type Note = { id: string; title: string; body: string; starred: boolean; updated: number }
+export type Note = Tagged & { id: string; title: string; body: string; starred: boolean; updated: number }
 const prefix = 'note:'
 export const STORAGE_LIMIT = 1024 * 1024
 const encoder = new TextEncoder()
@@ -52,23 +53,28 @@ export function quickNote(id: string, title: string, body: string, updated = Dat
   return { id, title: heading, body, starred: false, updated }
 }
 
-export function exportEntries(notes: Iterable<Note>): ExportEntry[] {
+export function exportEntries(notes: Iterable<Note>, catalog = emptyCatalog()): ExportEntry[] {
   const orderedNotes = Array.from(notes).sort((a, b) => b.updated - a.updated || a.id.localeCompare(b.id))
-  if (!orderedNotes.length) return [{ name: 'README.md', data: '# Light Notes backup\n\nNo notes were stored.\n' }]
-  return orderedNotes.map((note, index) => {
+  const entries = orderedNotes.map((note, index) => {
     const label = safeFilePart(noteSummary(note).title)
-    const metadata = JSON.stringify({ id: note.id, title: note.title, updated: note.updated, starred: note.starred })
+    const { tagIds } = cleanTags(note, catalog)
+    const metadata = JSON.stringify({ id: note.id, title: note.title, updated: note.updated, starred: note.starred, tagIds })
       .replace(/--/g, '\\u002d\\u002d')
     return {
       name: `${String(index + 1).padStart(3, '0')}-${label}.md`,
       data: `<!-- light-notes ${metadata} -->\n${noteMarkdown(note)}`,
     }
   })
+  if (!entries.length) entries.push({ name: 'README.md', data: '# Light Notes backup\n\nNo notes were stored.\n' })
+  if (catalog.items.length) entries.push({ name: 'tags.json', data: JSON.stringify(catalog.items) })
+  return entries
 }
 
-export function mergedExport(notes: Iterable<Note>) {
-  const entries = exportEntries(notes)
-  return entries.map(entry => `## ${entry.name}\n\n${entry.data}`).join('\n\n') + '\n'
+export function mergedExport(notes: Iterable<Note>, catalog = emptyCatalog()) {
+  const entries = exportEntries(notes, catalog)
+  return entries.map(entry => entry.name === 'tags.json'
+    ? `<!-- light-notes-tags ${entry.data.replace(/--/g, '\\u002d\\u002d')} -->`
+    : `## ${entry.name}\n\n${entry.data}`).join('\n\n') + '\n'
 }
 
 function crc32(data: Uint8Array) {
@@ -173,11 +179,18 @@ function isNote(value: unknown, key: string): value is Note {
   const n = value as Partial<Note> | undefined
   return !!n && typeof n.id === 'string' && key === prefix + n.id && typeof n.title === 'string'
     && typeof n.body === 'string' && typeof n.starred === 'boolean' && Number.isFinite(n.updated)
+    && (n.tagIds === undefined || validIds(n.tagIds))
     && !isNaN(new Date(n.updated!).getTime())
 }
 
 function sameNote(a: Note, b: Note | undefined) {
   return !!b && a.id === b.id && a.title === b.title && a.body === b.body && a.starred === b.starred && a.updated === b.updated
+    && sameIds(a.tagIds, b.tagIds)
+}
+
+function tagsOnly(note: Note, base: Note | undefined): base is Note {
+  return !!base && note.title === base.title && note.body === base.body && note.starred === base.starred
+    && !sameIds(note.tagIds, base.tagIds)
 }
 
 /** One key per note. Only the current note has an editable snapshot. */
@@ -187,6 +200,9 @@ export class Notebook {
   private pending?: Promise<void>
   private changing = new Set<string>()
   private otherBytes = 0
+  private catalogBytes = 0
+  catalog = emptyCatalog()
+  tagError = false
   saved = new Map<string, Note>()
   current?: Note
 
@@ -198,6 +214,7 @@ export class Notebook {
     const original = this.saved.get(note.id)
     if (!original) return !!(note.title.trim() || note.body.trim())
     return note.title !== original.title || note.body !== original.body || note.starred !== original.starred
+      || !sameIds(note.tagIds, original.tagIds)
   }
 
   async refresh() {
@@ -205,22 +222,50 @@ export class Notebook {
     const keys = await this.storage.keys()
     const result = new Map<string, Note>()
     let otherBytes = 0
+    let catalog = emptyCatalog(), catalogBytes = 0, tagError = false
     for (let i = 0; i < keys.length; i += 32) {
       if (revision !== this.revision) return false
       await Promise.all(keys.slice(i, i + 32).map(async key => {
         const value = await this.storage.get(key)
-        if (isNote(value, key)) result.set(value.id, value)
+        if (key === catalogKey) {
+          if (value !== undefined) catalogBytes = entryBytes(key, value)
+          try { catalog = parseCatalog(value) } catch { tagError = true }
+        } else if (isNote(value, key)) result.set(value.id, value)
         else if (value !== undefined) otherBytes += entryBytes(key, value)
       }))
     }
     // Do not replace text being typed, or accept a read begun before a write.
     if (revision !== this.revision || this.pending || this.changing.size) return false
+    if (this.current && tagsOnly(this.current, this.saved.get(this.current.id))) {
+      // Don't silently reclassify a pending metadata edit as a body edit after sync.
+      const original = this.saved.get(this.current.id)!
+      if (!sameNote(original, result.get(original.id))) return false
+    }
     if (this.current && !this.dirty && this.saved.has(this.current.id)) {
       this.current = result.get(this.current.id)
     }
     this.saved = result
     this.otherBytes = otherBytes
+    this.catalog = catalog
+    this.catalogBytes = catalogBytes
+    this.tagError = tagError
     return true
+  }
+
+  async updateCatalog(expected: Catalog, next: Catalog) {
+    if (this.tagError || this.changing.has(catalogKey) || !sameCatalog(expected, this.catalog)) throw new Error('tag_conflict')
+    this.changing.add(catalogKey)
+    try {
+      await saveCatalog(this.storage, expected, next)
+      if (sameCatalog(expected, next)) return
+      this.revision++
+      this.catalog = next
+      this.catalogBytes = entryBytes(catalogKey, next)
+    } finally { this.changing.delete(catalogKey) }
+  }
+
+  setTags(ids: string[]) {
+    if (this.current) this.current = withTags(this.current, ids)
   }
 
   change(fields: Partial<Pick<Note, 'title' | 'body' | 'starred'>>) {
@@ -241,7 +286,7 @@ export class Notebook {
     }
     const note = this.saved.get(id)
     if (!note || note.starred === starred) return
-    const snapshot = { ...note, starred }
+    const snapshot = cleanTags({ ...note, starred }, this.catalog)
     await this.storage.set(prefix + id, snapshot)
     this.revision++
     this.saved.set(id, snapshot)
@@ -256,7 +301,15 @@ export class Notebook {
 
   private async write() {
     while (this.current && this.dirty) {
-      const snapshot = this.current
+      const snapshot = cleanTags(this.current, this.catalog)
+      this.current = snapshot
+      const base = this.saved.get(snapshot.id)
+      if (tagsOnly(snapshot, base)) {
+        const key = prefix + snapshot.id
+        const stored = await this.storage.get(key)
+        if (!isNote(stored, key) || !sameNote(base, stored)) throw new Error('note_conflict')
+        if (snapshot !== this.current) continue
+      }
       await this.storage.set(prefix + snapshot.id, snapshot)
       this.revision++
       this.saved.set(snapshot.id, snapshot)
@@ -296,7 +349,10 @@ export class Notebook {
   }
 
   private async readAll() {
-    const keys = (await this.storage.keys()).filter(key => key.startsWith(prefix)).sort()
+    const all = await this.storage.keys()
+    const catalog = all.includes(catalogKey) ? parseCatalog(await this.storage.get(catalogKey)) : emptyCatalog()
+    if (!sameCatalog(this.catalog, catalog)) throw new Error('storage_changed')
+    const keys = all.filter(key => key.startsWith(prefix)).sort()
     const result = new Map<string, Note>()
     for (let i = 0; i < keys.length; i += 32) {
       await Promise.all(keys.slice(i, i + 32).map(async key => {
@@ -312,20 +368,23 @@ export class Notebook {
   /** Read a stable, complete store snapshot for an explicit backup request. */
   async snapshot() {
     await this.pending
+    const catalog = this.catalog
     if (this.dirty || this.changing.size) throw new Error('storage_changed')
     const first = await this.readAll()
     const second = await this.readAll()
     // Two matching reads are not enough if both silently omitted a known note.
-    if (this.dirty || this.pending || this.changing.size || first.size !== second.size || first.size !== this.saved.size) {
+    if (!sameCatalog(catalog, this.catalog) || this.dirty || this.pending || this.changing.size || first.size !== second.size || first.size !== this.saved.size) {
       throw new Error('storage_changed')
     }
+    const known = new Set([...catalog.items.map(t => t.id), ...catalog.removed])
     for (const [id, note] of first) {
+      if (note.tagIds?.some(tag => !known.has(tag))) throw new Error('storage_changed')
       if (!sameNote(note, second.get(id)) || !sameNote(note, this.saved.get(id))) throw new Error('storage_changed')
     }
     return [...second.values()]
   }
 
   estimateBytes() {
-    return this.otherBytes + storageBytes(this.saved.values())
+    return this.otherBytes + this.catalogBytes + storageBytes(this.saved.values())
   }
 }

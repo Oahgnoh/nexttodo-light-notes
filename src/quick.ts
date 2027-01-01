@@ -1,4 +1,6 @@
 import { quickNote } from './notes'
+import { emptyCatalog, readCatalog, saveCatalog, withTags } from './tags'
+import { renderTags, tagDialog } from './tag-ui'
 
 const byId = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T
 const title = byId<HTMLInputElement>('quickTitle')
@@ -8,12 +10,47 @@ const copy = byId<HTMLButtonElement>('copyNote')
 const manual = byId('manualCopy')
 const fallback = byId<HTMLTextAreaElement>('fallback')
 const status = byId('quickStatus')
+const tagField = byId('quickTags')
 const tr = (zh: string, en: string) => nt.context.language === 'zh' ? zh : en
 const setText = (el: HTMLElement, text: string) => { if (el.textContent !== text) el.textContent = text }
 let saving = false
 let closing = false
 let failed = false
 let id: string | undefined
+let catalog = emptyCatalog()
+let tagIds: string[] = []
+let picking = false
+
+function displayTags() {
+  renderTags(tagField, catalog.items.filter(t => tagIds.includes(t.id)), id => {
+    if (picking || saving || closing) return
+    tagIds = tagIds.filter(other => other !== id)
+    displayTags()
+  }, () => void pickTags())
+}
+
+async function pickTags() {
+  if (picking || saving || closing) return
+  picking = true
+  updateButtons()
+  try {
+    catalog = await readCatalog(nt.storage)
+    const result = await tagDialog({
+      catalog, selected: tagIds,
+      save: async (expected, next) => {
+        await saveCatalog(nt.storage, expected, next)
+        catalog = next
+      },
+    })
+    if (result?.ids) tagIds = result.ids
+    displayTags()
+  } catch {
+    await nt.ui.toast(tr('无法读取标签，请稍后重试。', 'Could not load tags. Try again later.'))
+  } finally {
+    picking = false
+    updateButtons()
+  }
+}
 
 function translate() {
   document.documentElement.lang = nt.context.language
@@ -23,12 +60,14 @@ function translate() {
   setText(byId('manualLabel'), tr('无法自动复制，请从下方手动复制。', 'Automatic copy is unavailable. Copy the text below.'))
   title.placeholder = tr('可以留空', 'Optional')
   body.placeholder = tr('写点什么… 支持 Markdown', 'Start writing… Markdown supported')
+  displayTags()
   if (!failed && !saving && !closing) setText(status, '')
   updateButtons()
 }
 
 function updateButtons() {
-  save.disabled = saving || closing || !(title.value.trim() || body.value.trim())
+  save.disabled = saving || closing || picking || !(title.value.trim() || body.value.trim())
+  tagField.inert = saving || closing || picking
   setText(save, failed ? tr('重试保存', 'Retry save') : tr('保存', 'Save'))
   copy.hidden = !failed
   copy.disabled = saving
@@ -36,7 +75,7 @@ function updateButtons() {
 }
 
 async function submit() {
-  if (saving || closing) return
+  if (saving || closing || picking) return
   const next = quickNote(id ??= nt.id(), title.value, body.value)
   if (!next) return
   saving = true
@@ -48,7 +87,7 @@ async function submit() {
   let latest = next
   try {
     do {
-      await nt.storage.set('note:' + latest.id, latest)
+      await nt.storage.set('note:' + latest.id, withTags(latest, tagIds))
       // The fields stay editable. Write any text typed during the request as
       // the next version of the same note, never as a duplicate.
       const current = quickNote(latest.id, title.value, body.value)
@@ -91,7 +130,7 @@ body.addEventListener('input', () => {
   updateButtons()
 })
 document.addEventListener('keydown', e => {
-  if (e.isComposing || e.key !== 'Enter' || !(e.ctrlKey || e.metaKey)) return
+  if (picking || e.isComposing || e.key !== 'Enter' || !(e.ctrlKey || e.metaKey)) return
   e.preventDefault()
   void submit()
 })

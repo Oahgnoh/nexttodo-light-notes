@@ -4,7 +4,8 @@ export function noteGestures(
   open: (id: string) => void,
   menu: (id: string, row: HTMLElement) => void,
 ) {
-  const target = (e: Event) => e.target instanceof Element ? e.target.closest<HTMLElement>('nt-row[data-note]') : null
+  const target = (e: Event) => e.target instanceof Element && !e.target.closest('.tag-pill')
+    ? e.target.closest<HTMLElement>('nt-row[data-note]') : null
   let hold: { pointer: number; x: number; y: number; timer: number } | undefined
   let consumed = false
 
