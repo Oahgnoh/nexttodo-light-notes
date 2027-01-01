@@ -19,7 +19,16 @@
   -webkit-tap-highlight-color: transparent; touch-action: manipulation;
 }
 .tag-pill .tag-name { min-width: 0; max-width: min(180px, 34vw); }
-.tag-cross { flex: none; margin-left: -2px; opacity: .55; font-size: 15px; font-weight: 400; line-height: 1; }
+.tag-label { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+.tag-pill-edit { gap: 0; padding: 2px 3px 2px 7px; }
+.tag-remove {
+  display: inline-flex; align-items: center; justify-content: center; flex: none;
+  width: 24px; height: 24px; min-height: 0; padding: 0; margin: 0; border: 0; border-radius: 6px;
+  appearance: none; -webkit-appearance: none; background: transparent; color: inherit;
+  font: inherit; line-height: 0; opacity: .6; cursor: pointer;
+  -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+}
+.tag-remove nt-icon { display: inline-flex; pointer-events: none; }
 .tag-add { color: var(--nt-text-variant); min-width: 30px; padding-inline: 8px; }
 .tag-add nt-icon { color: inherit; }
 .tag-add-label { color: var(--nt-text-variant); }
@@ -30,6 +39,7 @@
   .tag-add:hover { color: var(--nt-text); }
 }
 :is(.tag-pill, .tag-add):focus-visible { outline: 2px solid var(--nt-primary); outline-offset: -2px; }
+.tag-remove:focus-visible { outline: 2px solid var(--nt-primary); outline-offset: -2px; }
 
 /* Anchored popover in the same visual family as the note's ··· menu. */
 .tag-picker {
