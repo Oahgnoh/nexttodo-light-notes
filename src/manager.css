@@ -40,7 +40,7 @@ main { max-width: 680px; margin: 0 auto; padding: 10px max(10px, var(--nt-card-m
 .tags-count { margin-inline-start: auto; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .tags-count, .tags-row > nt-icon:last-child { color: var(--nt-text-variant); }
 .tags-row nt-icon, .tags-search nt-icon { flex: none; pointer-events: none; }
-.tags-actions { margin-top: 18px; }
+.tags-actions { margin-bottom: 12px; }
 .tags-actions .tags-row { min-height: 52px; color: var(--nt-primary); font-weight: 500; }
 .tags-actions nt-icon { width: 24px; text-align: center; }
 .tags-empty { padding: 16px 12px; margin: 0; font-size: 14px; color: var(--nt-text-variant); text-align: center; overflow-wrap: anywhere; }

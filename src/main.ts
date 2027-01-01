@@ -147,6 +147,7 @@ function filterBy(id?: string) {
 
 function showFilters(index: ReturnType<typeof tagIndex>) {
   if (!index.sorted.length || (selectedTag && !index.byId.has(selectedTag))) selectedTag = undefined
+  const animate = !reduced.matches && !filters.hidden
   filters.hidden = !index.sorted.length
   const chips = new Map(Array.from(filters.querySelectorAll('button'), chip => [chip.dataset.tag, chip]))
   const options: { id?: string; name: string; color: Color }[] = [
@@ -178,7 +179,7 @@ function showFilters(index: ReturnType<typeof tagIndex>) {
     if (filters.children[i] !== chip) filters.insertBefore(chip, filters.children.item(i))
   }
   for (const old of chips.values()) old.remove()
-  reveal?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  reveal?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: animate ? 'smooth' : 'instant' })
 }
 
 // Allow a vertical wheel to reach the end of the horizontal filter strip.

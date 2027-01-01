@@ -24,10 +24,10 @@
           <input id="tagSearch" type="search" autocomplete="off" spellcheck="false" />
         </label>
         <p id="tagError" class="tags-alert" role="alert" hidden></p>
-        <div class="tags-list" id="tagList"></div>
         <div class="tags-list tags-actions">
-          <button class="tags-row" id="createTag" type="button"><nt-icon name="plus" size="20" aria-hidden="true"></nt-icon><span></span></button>
+          <button class="tags-row" id="createTag" type="button" aria-haspopup="dialog"><nt-icon name="plus" size="20" aria-hidden="true"></nt-icon><span></span></button>
         </div>
+        <div class="tags-list" id="tagList"></div>
       </section>
     </main>
     <script type="module" src="/src/settings.ts"></script>

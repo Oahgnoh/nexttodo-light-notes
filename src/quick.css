@@ -7,6 +7,11 @@ body { min-width: 0; color: var(--nt-text); background: var(--nt-surface); overf
   padding: 12px max(12px, var(--nt-card-margin)) 16px;
 }
 .field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+#quickTags { gap: 5px; }
+@media (pointer: coarse) {
+  #quickTags { row-gap: 14px; }
+  #quickTags button::after { inset-block: -7px; }
+}
 .field > span, .manual > span { color: var(--nt-text-variant); font-size: 13px; font-weight: 600; }
 .field input, .field textarea, .manual textarea {
   width: 100%; max-width: 100%; min-width: 0; border: 1px solid var(--nt-outline-variant);

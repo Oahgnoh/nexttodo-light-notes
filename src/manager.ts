@@ -64,7 +64,7 @@ export function createTagManager(book: Notebook, refresh: () => Promise<void>) {
       empty.className = 'tags-empty'
       empty.textContent = query
         ? tr(`未找到名称包含“${search.value.trim()}”的标签。`, `No tags matching “${search.value.trim()}”.`)
-        : tr('暂无标签。可在下方新建，或在编辑笔记时添加。', 'No tags yet. Create one below or add one while editing a note.')
+        : tr('暂无标签。点「新建标签」，或在编辑笔记时添加。', 'No tags yet. Choose New tag or add one while editing a note.')
       content.append(empty)
     }
     const focused = list.querySelector<HTMLElement>('[data-tag]:focus')?.dataset.tag
