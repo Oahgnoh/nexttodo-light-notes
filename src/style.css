@@ -75,9 +75,8 @@ input::placeholder { color: var(--nt-text-variant); opacity: .82; }
 }
 .tag-filter-menu[open] { display: flex; }
 .tag-filter-menu::backdrop { background: transparent; }
-.tag-filter-title { margin: 0 0 8px; font-size: 15px; font-weight: 600; line-height: 1.35; }
 .tag-filter-options {
-  flex-wrap: wrap; align-content: start; min-height: 0; padding-block: 3px; margin-bottom: -3px;
+  flex-wrap: wrap; align-content: start; min-height: 0; padding-block: 3px; margin-block: -3px;
   overflow-y: auto; overscroll-behavior: contain; row-gap: 8px;
 }
 @media (prefers-reduced-motion: no-preference) {

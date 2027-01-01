@@ -94,7 +94,7 @@ function translate() {
   query.setAttribute('aria-label', query.placeholder)
   label(byId('clearQuery'), tr('清空搜索', 'Clear search'))
   filters.setAttribute('aria-label', tr('按标签筛选', 'Filter by tag'))
-  setText(byId('tagFilterTitle'), tr('选择标签', 'Choose a tag'))
+  filterMenu.setAttribute('aria-label', tr('选择标签', 'Choose a tag'))
   title.placeholder = tr('标题（可选）', 'Title (optional)')
   title.setAttribute('aria-label', title.placeholder)
   editor.setAttribute('placeholder', tr('写点什么… 支持 Markdown', 'Start writing… Markdown supported'))
