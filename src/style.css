@@ -43,11 +43,13 @@ input::placeholder { color: var(--nt-text-variant); opacity: .82; }
 .search:focus-within > nt-icon { color: var(--nt-primary); }
 :is(.row-tags, .filter-chips) .tag-name { max-width: min(112px, 30vw); }
 /* The bar and the dialog share the same buttons, including their hit areas. */
-.filter-chips { display: flex; align-items: center; gap: 6px; }
+.filter-chips { --filter-pad: 10px; display: flex; align-items: center; gap: 6px; }
 #tagFilters { flex: none; margin-inline: var(--inset); padding-block: 5px; overflow: clip; }
+/* Leave excess space before the chevron if the next tag is unusually long. */
+#moreFilters { margin-inline-start: auto; }
 .filter-chips button.tag-pill {
   --accent: var(--tag);
-  flex: none; min-width: 46px; min-height: 28px; padding-inline: 10px; border-radius: 8px;
+  flex: none; min-width: calc(26px + 2 * var(--filter-pad)); min-height: 28px; padding-inline: var(--filter-pad); border-radius: 8px;
   font-size: 13px; transform: none; text-decoration: none; box-shadow: inset 0 0 0 1px transparent;
 }
 @media (pointer: coarse) {

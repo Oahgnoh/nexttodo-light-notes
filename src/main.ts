@@ -3,7 +3,7 @@ import { updateCapacityInfo } from './capacity'
 import { noteGestures } from './gestures'
 import { tagIndex, type Tag } from './tags'
 import { renderTags, tagPicker, tagPill } from './tag-ui'
-import { FilterOrder, visibleFilters } from './filters'
+import { FilterOrder, filterLayout, minFilterPadding } from './filters'
 
 const book = new Notebook(nt.storage)
 const byId = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T
@@ -218,12 +218,14 @@ function fitFilters() {
   }
   const focused = document.activeElement
   const fromMenu = filterOptions.contains(focused)
-  // Measure the rendered buttons in one pass. Only the suffix moves into the dialog.
+  // Measure at the same minimum width every time, independent of the previous fit.
   while (filterOptions.firstChild) filters.insertBefore(filterOptions.firstChild, moreFilters)
   moreFilters.hidden = false
-  const gap = parseFloat(getComputedStyle(filters).columnGap)
-  const count = visibleFilters(filters.getBoundingClientRect().width,
-    filterChips.map(chip => chip.getBoundingClientRect().width), gap, moreFilters.getBoundingClientRect().width)
+  filters.style.setProperty('--filter-pad', `${minFilterPadding}px`)
+  const { count, padding, gap } = filterLayout(filters.getBoundingClientRect().width,
+    filterChips.map(chip => chip.getBoundingClientRect().width), moreFilters.getBoundingClientRect().width)
+  filters.style.setProperty('--filter-pad', `${padding}px`)
+  filters.style.columnGap = `${gap}px`
   filterOptions.append(...filterChips.slice(count))
   updateFilterTrigger()
   if (filterMenu.open) {

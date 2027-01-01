@@ -48,3 +48,23 @@ export function visibleFilters(available: number, widths: number[], gap: number,
   }
   return widths.length
 }
+
+export const minFilterPadding = 9
+
+/** Widths include the minimum padding on both sides, even for the chevron. */
+export function filterLayout(available: number, widths: number[], more: number) {
+  const minGap = 5, normalGap = 6
+  const count = visibleFilters(available, widths, minGap, more)
+  const overflow = count < widths.length
+  const buttons = count + Number(overflow)
+  if (buttons < 2) return { count, padding: minFilterPadding, gap: normalGap }
+
+  const used = widths.slice(0, count).reduce((sum, w) => sum + w, overflow ? more : 0)
+  const spaces = buttons - 1
+  // Keep the usual gap while adjusting padding. Never stretch a complete row.
+  const spare = available - used - normalGap * spaces
+  const padding = Math.min(overflow ? 13 : 10, minFilterPadding + Math.max(0, spare) / (2 * buttons))
+  const remaining = available - used - (padding - minFilterPadding) * 2 * buttons
+  const gap = Math.max(minGap, Math.min(overflow ? 8 : normalGap, remaining / spaces))
+  return { count, padding, gap }
+}
