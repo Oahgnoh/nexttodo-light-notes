@@ -8,19 +8,19 @@
 [data-color="pink"] { --tag: var(--nt-color-pink, var(--nt-chart-5)); }
 [data-color="gray"] { --tag: var(--nt-color-gray, var(--nt-text-variant)); }
 
-/* Quiet, text-first labels: the colour dot carries the hue, not a filled pill. */
-.tag-field, .tag-chosen { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 4px; min-width: 0; }
-.tag-hue { display: inline-block; flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--tag); }
+/* Keep the same hue on every surface, with enough contrast for small text. */
+[data-color] { --tag-fill: color-mix(in srgb, var(--tag) 32%, var(--nt-surface-high)); }
+.tag-field { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; min-width: 0; }
 .tag-name, .tag-new { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tag-pill, .tag-add {
   display: inline-flex; gap: 6px; align-items: center; justify-content: center; flex: 0 1 auto; min-width: 0; max-width: 100%;
-  min-height: 30px; padding: 3px 7px; border: 0; border-radius: 7px; color: var(--nt-text-variant);
+  min-height: 28px; padding: 3px 7px; border: 0; border-radius: 7px; color: var(--nt-text);
   background: transparent; font: inherit; font-size: 13px; font-weight: 500; line-height: 1.2;
   -webkit-tap-highlight-color: transparent; touch-action: manipulation;
 }
-.tag-pill .tag-name { min-width: 0; max-width: min(180px, 34vw); }
-.tag-label { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
-.tag-pill-edit { gap: 0; padding: 2px 3px 2px 7px; }
+.tag-pill { background: var(--tag-fill); }
+.tag-field .tag-name { max-width: min(180px, 34vw); }
+.tag-pill-edit { gap: 0; padding: 2px 1px 2px 7px; }
 .tag-remove {
   display: inline-flex; align-items: center; justify-content: center; flex: none;
   width: 24px; height: 24px; min-height: 0; padding: 0; margin: 0; border: 0; border-radius: 6px;
@@ -32,11 +32,12 @@
 .tag-add { color: var(--nt-text-variant); min-width: 30px; padding-inline: 8px; }
 .tag-add nt-icon { color: inherit; }
 .tag-add-label { color: var(--nt-text-variant); }
-.tag-field .tag-pill:hover, .row-tags .tag-pill:hover { color: var(--nt-text); }
-:is(.tag-pill, .tag-add):is(:active, [aria-expanded="true"]) { background: var(--nt-press); color: var(--nt-text); }
+button.tag-pill:active { background: color-mix(in srgb, var(--tag) 44%, var(--nt-surface-high)); }
+.tag-add:is(:active, [aria-expanded="true"]) { background: var(--nt-press); color: var(--nt-text); }
 @media (hover: hover) {
-  .tag-pill:hover, .tag-add:hover { background: var(--nt-press); }
-  .tag-add:hover { color: var(--nt-text); }
+  button.tag-pill:hover { background: color-mix(in srgb, var(--tag) 40%, var(--nt-surface-high)); }
+  .tag-add:hover { background: var(--nt-press); color: var(--nt-text); }
+  .tag-remove:hover { opacity: 1; background: var(--nt-press); }
 }
 :is(.tag-pill, .tag-add):focus-visible { outline: 2px solid var(--nt-primary); outline-offset: -2px; }
 .tag-remove:focus-visible { outline: 2px solid var(--nt-primary); outline-offset: -2px; }
@@ -68,7 +69,7 @@
   font: inherit; font-size: 15px; font-weight: 500; line-height: 1.35;
 }
 .tag-picker-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tag-picker-check { flex: none; color: var(--nt-primary); }
+.tag-picker-check { flex: none; margin-inline-start: auto; color: var(--nt-primary); }
 .tag-picker-create { color: var(--nt-primary); }
 .tag-picker-create > nt-icon { flex: none; }
 .tag-picker-option:is(:active, .active) { background: var(--nt-press); }
@@ -85,5 +86,5 @@
   .tag-picker-empty { padding: 8px 8px 10px; }
 }
 @media (pointer: coarse) {
-  .tag-field .tag-pill, .tag-field .tag-add { min-height: 34px; }
+  .tag-field .tag-pill, .tag-field .tag-add { min-height: 32px; }
 }

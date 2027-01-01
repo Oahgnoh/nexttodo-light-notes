@@ -1,7 +1,7 @@
 import { Notebook, ordered, noteSummary, noteMarkdown, listDateKind, capacityLevel, STORAGE_LIMIT, utf8Bytes, type CapacityLevel, type Note } from './notes'
 import { noteGestures } from './gestures'
 import { tagIndex, type Tag } from './tags'
-import { renderTags, tagPicker, tagDot, tagPill } from './tag-ui'
+import { renderTags, tagPicker, tagPill } from './tag-ui'
 import { createTagManager } from './manager'
 
 const book = new Notebook(nt.storage)
@@ -195,31 +195,33 @@ function filterBy(id?: string) {
 function showFilters(index: ReturnType<typeof tagIndex>) {
   if (!index.sorted.length || (selectedTag && !index.byId.has(selectedTag))) selectedTag = undefined
   filters.hidden = !index.sorted.length
-  const chips = new Map(Array.from(filters.children, child => [child.getAttribute('data-tag') ?? undefined, child]))
-  const all = tr('全部', 'All')
-  const none = tr('无标签', 'Untagged')
-  const options: (Tag | undefined)[] = [undefined, ...index.sorted, { id: '', name: none, color: 'gray' }]
+  const chips = new Map(Array.from(filters.querySelectorAll('button'), chip => [chip.dataset.tag, chip]))
+  const options = [
+    { id: undefined, name: tr('全部', 'All'), color: 'gray' },
+    ...index.sorted,
+    { id: '', name: tr('无标签', 'Untagged'), color: 'gray' },
+  ]
   let reveal: Element | undefined
-  for (const [i, tag] of options.entries()) {
-    const id = tag?.id
-    const chip = chips.get(id) ?? document.createElement('nt-chip')
+  for (const [i, { id, name, color }] of options.entries()) {
+    const chip = chips.get(id) ?? document.createElement('button')
     chips.delete(id)
     if (!chip.firstChild) {
-      if (tag) chip.setAttribute('data-tag', tag.id)
-      if (id) chip.append(tagDot(tag!))
-      for (const cls of ['tag-name', 'tag-number']) {
-        const part = document.createElement('span')
-        part.className = cls
-        chip.append(part)
-      }
+      chip.type = 'button'
+      chip.className = 'tag-pill'
+      if (id !== undefined) chip.dataset.tag = id
+      const label = document.createElement('span')
+      label.className = 'tag-name'
+      chip.append(label)
       chip.addEventListener('click', () => filterBy(selectedTag === id ? undefined : id))
     }
-    if (id) (chip.firstElementChild as HTMLElement).dataset.color = tag!.color
-    setText(chip.querySelector('.tag-name')!, tag?.name ?? all)
-    setText(chip.lastElementChild!, String(tag ? index.counts.get(tag.id) : book.saved.size))
+    chip.dataset.color = color
+    setText(chip.firstElementChild!, name)
+    const count = id === undefined ? book.saved.size : index.counts.get(id)!
+    chip.title = tr(`${name} · ${count} 篇笔记`, `${name} · ${count} ${count === 1 ? 'note' : 'notes'}`)
+    chip.setAttribute('aria-label', chip.title)
     const on = id === selectedTag
-    if (on && !chip.hasAttribute('selected')) reveal = chip
-    chip.toggleAttribute('selected', on)
+    if (on && chip.getAttribute('aria-pressed') !== 'true') reveal = chip
+    chip.setAttribute('aria-pressed', String(on))
     if (filters.children[i] !== chip) filters.insertBefore(chip, filters.children.item(i))
   }
   for (const old of chips.values()) old.remove()

@@ -31,32 +31,33 @@ function icon(name: string, size: number) {
   return node
 }
 
-export function tagDot(tag: Tag) {
-  const dot = el('span', 'tag-hue')
-  dot.dataset.color = tag.color
-  return dot
+/** A non-interactive label for use inside a larger button or with a remove control. */
+export function tagBadge(tag: Tag) {
+  const badge = el('span', 'tag-pill')
+  badge.dataset.color = tag.color
+  badge.title = tag.name
+  badge.append(el('span', 'tag-name', tag.name))
+  return badge
 }
 
 export function tagPill(tag: Tag, action: () => void, remove = false) {
   if (remove) {
-    const token = el('span', 'tag-pill tag-pill-edit')
-    token.dataset.color = tag.color
+    const token = tagBadge(tag)
+    token.classList.add('tag-pill-edit')
     token.dataset.tag = tag.id
-    const text = el('span', 'tag-label')
-    text.append(tagDot(tag), el('span', 'tag-name', tag.name))
     const cross = button('tag-remove', '', action)
     const label = tr(`移除标签「${tag.name}」`, `Remove tag “${tag.name}”`)
     cross.title = label
     cross.setAttribute('aria-label', label)
     cross.append(icon('x', 13))
-    token.append(text, cross)
+    token.append(cross)
     return token
   }
   const b = button('tag-pill', '', action)
   b.dataset.color = tag.color
   b.dataset.tag = tag.id
   b.title = tr(`标签「${tag.name}」`, `Tag “${tag.name}”`)
-  b.append(tagDot(tag), el('span', 'tag-name', tag.name))
+  b.append(el('span', 'tag-name', tag.name))
   return b
 }
 
@@ -148,7 +149,7 @@ export async function tagPicker(options: TagPickerOptions) {
       row.tabIndex = -1
       const on = selected.includes(tag.id)
       row.setAttribute('aria-selected', String(on))
-      row.append(tagDot(tag), el('span', 'tag-picker-name', tag.name))
+      row.append(tagBadge(tag))
       const check = icon('check', 16)
       check.classList.add('tag-picker-check')
       check.toggleAttribute('hidden', !on)

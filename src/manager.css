@@ -34,9 +34,7 @@
   border: 0; border-radius: 0; background: transparent; color: var(--nt-text); text-align: start;
   font: inherit; font-size: 15px; font-weight: 500; white-space: normal;
 }
-.tags-row .tag-hue { width: 9px; height: 9px; flex: none; }
-.tags-row .tag-name { flex: 1; min-width: 0; max-width: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tags-row nt-icon { flex: none; color: var(--nt-text-variant); opacity: .6; pointer-events: none; transition: opacity .16s ease; }
+.tags-row nt-icon { flex: none; margin-inline-start: auto; color: var(--nt-text-variant); opacity: .6; pointer-events: none; transition: opacity .16s ease; }
 .tags-row:active { background: var(--nt-press); }
 .tags-item-editing { animation: tags-editor-in .16s ease-out; background: var(--nt-surface-high); }
 @keyframes tags-editor-in { from { opacity: .78; transform: translateY(2px); } }
@@ -47,12 +45,12 @@
   display: flex; align-items: center; gap: 10px; min-height: 56px; padding: 6px 8px 4px 14px;
   transition: box-shadow .16s ease;
 }
-.tags-edit-name > .tag-hue { flex: none; width: 10px; height: 10px; transition: background-color .16s ease; }
 .tags-page .tags-name-input {
-  flex: 1; width: auto; min-width: 0; height: 44px; min-height: 44px; margin: 0; padding: 0 2px;
-  border: 0; border-radius: 0; outline: none; background: transparent; box-shadow: none; appearance: none;
-  color: var(--nt-text); font: inherit; font-size: 18px; font-weight: 600; line-height: 1.35;
+  flex: 1; width: auto; min-width: 0; height: 40px; min-height: 40px; margin: 0; padding: 0 10px;
+  border: 0; border-radius: 8px; outline: none; background: var(--tag-fill); box-shadow: none; appearance: none;
+  color: var(--nt-text); font: inherit; font-size: 16px; font-weight: 600; line-height: 1.35;
 }
+.tags-page .tags-name-input:focus-visible { outline: 2px solid var(--tag); outline-offset: -2px; }
 .tags-save-name {
   display: grid; place-items: center; flex: none; width: 38px; height: 38px; min-height: 38px; padding: 0;
   border: 0; border-radius: 50%; background: transparent; color: var(--nt-primary);
@@ -66,11 +64,12 @@
   display: grid; place-items: center; width: 100%; height: 40px; min-height: 0; padding: 0;
   border: 0; border-radius: 50%; background: transparent; line-height: 0;
 }
-.tags-swatch .tag-hue {
-  width: 19px; height: 19px; transition: transform .14s ease, box-shadow .14s ease;
+.tags-swatch::before {
+  content: ''; width: 19px; height: 19px; border-radius: 50%; background: var(--tag);
+  transition: transform .14s ease, box-shadow .14s ease;
   box-shadow: inset 0 0 0 1px var(--nt-outline-variant);
 }
-.tags-swatch[aria-pressed="true"] .tag-hue {
+.tags-swatch[aria-pressed="true"]::before {
   box-shadow: inset 0 0 0 1px var(--nt-outline-variant), 0 0 0 2px var(--nt-surface-high), 0 0 0 4px var(--tag);
 }
 .tags-delete {
@@ -91,7 +90,7 @@
   .tags-row:hover { color: var(--nt-text); }
   .tags-row:hover nt-icon { opacity: 1; }
   .tags-delete:hover { background: var(--nt-error-container); }
-  .tags-swatch:hover .tag-hue { transform: scale(1.13); }
+  .tags-swatch:hover::before { transform: scale(1.13); }
 }
 .tags-row:focus-visible, .tags-delete:focus-visible, .tags-save-name:focus-visible,
 .tags-swatch:focus-visible, .tags-compose button:focus-visible { outline: 2px solid var(--nt-primary); outline-offset: -2px; }
@@ -103,9 +102,8 @@
 @media (max-width: 359px) {
   .tags-row { gap: 9px; padding-inline: 12px; }
   .tags-edit-name { gap: 8px; padding-inline: 12px 6px; }
-  .tags-page .tags-name-input { font-size: 17px; }
   .tags-edit-options { gap: 4px; padding-inline: 6px; }
-  .tags-swatch .tag-hue { width: 17px; height: 17px; }
+  .tags-swatch::before { width: 17px; height: 17px; }
   .tags-save-name, .tags-delete { width: 36px; height: 36px; min-height: 36px; }
 }
 @media (pointer: fine) {
@@ -115,5 +113,5 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .tags-item-editing { animation: none; }
-  .tags-row nt-icon, .tags-swatch .tag-hue, .tags-compose, .tags-edit-name { transition: none; }
+  .tags-row nt-icon, .tags-swatch::before, .tags-compose, .tags-edit-name { transition: none; }
 }

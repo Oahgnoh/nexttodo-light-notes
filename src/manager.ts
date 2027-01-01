@@ -1,6 +1,6 @@
 import { colors, deleteTags, nameKey, nameLimit, sameCatalog, type Catalog, type Tag } from './tags'
 import type { Notebook } from './notes'
-import { colorLabel, tagDot } from './tag-ui'
+import { colorLabel, tagBadge } from './tag-ui'
 import './manager.css'
 
 const byId = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T
@@ -109,7 +109,7 @@ export function createTagManager(book: Notebook) {
   function updateEditorColor(color: Tag['color']) {
     const item = list.querySelector<HTMLElement>('.tags-item-editing')
     if (!item) return
-    ;(item.querySelector('.tags-edit-name > .tag-hue') as HTMLElement).dataset.color = color
+    item.querySelector('.tags-name-input')!.setAttribute('data-color', color)
     for (const swatch of item.querySelectorAll<HTMLElement>('.tags-swatch')) {
       swatch.setAttribute('aria-pressed', String(swatch.dataset.color === color))
     }
@@ -163,6 +163,7 @@ export function createTagManager(book: Notebook) {
     field.className = 'tags-edit-name'
     const input = document.createElement('input')
     input.className = 'tags-name-input'
+    input.dataset.color = tag.color
     input.type = 'text'
     input.value = draft
     input.maxLength = nameLimit
@@ -200,7 +201,7 @@ export function createTagManager(book: Notebook) {
     save.setAttribute('aria-label', saveLabel)
     save.append(icon('check', 17))
     save.onclick = () => void finishEditing(tag.id, input)
-    field.append(tagDot(tag), input, save)
+    field.append(input, save)
 
     const options = document.createElement('div')
     options.className = 'tags-edit-options'
@@ -216,7 +217,6 @@ export function createTagManager(book: Notebook) {
       swatch.setAttribute('aria-label', colorLabel(color))
       swatch.title = colorLabel(color)
       swatch.setAttribute('aria-pressed', String(tag.color === color))
-      swatch.append(tagDot({ ...tag, color }))
       swatch.onclick = () => void recolor(tag.id, color)
       palette.append(swatch)
     }
@@ -284,10 +284,7 @@ export function createTagManager(book: Notebook) {
         row.title = tr(`编辑标签「${tag.name}」`, `Edit tag “${tag.name}”`)
         row.setAttribute('aria-expanded', 'false')
         row.setAttribute('aria-controls', 'tagEditor')
-        const name = document.createElement('span')
-        name.className = 'tag-name'
-        name.textContent = tag.name
-        row.append(tagDot(tag), name, icon('pencil', 16))
+        row.append(tagBadge(tag), icon('pencil', 16))
         row.onclick = () => void openEditor(tag.id)
         item.append(row)
       }
