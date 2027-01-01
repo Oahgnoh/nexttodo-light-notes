@@ -16,7 +16,6 @@ export const emptyCatalog = (): Catalog => ({ items: [], removed: [] })
 export const nameKey = (name: string) => name.trim().normalize('NFC').toLowerCase()
 export const nameLimit = 32
 export const tagName = (text: string) => text.trim().replace(/^#/, '').trim()
-export const tagTitle = (name: string) => name.startsWith('#') ? name : '#' + name
 export type Tagged = { tagIds?: string[] }
 
 export function validIds(ids: unknown): ids is string[] {

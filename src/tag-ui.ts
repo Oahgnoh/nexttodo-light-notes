@@ -142,28 +142,31 @@ export async function tagPicker(options: TagPickerOptions) {
     const key = nameKey(query)
     for (const tag of catalog.items) {
       if (key && !nameKey(tag.name).includes(key)) continue
-      const row = button('tag-picker-option', '', () => toggle(tag))
+      const row = button('tag-pill tag-picker-option', '', () => toggle(tag))
       row.id = `tagPickerOption-${rows.length}`
       row.dataset.tag = tag.id
       row.setAttribute('role', 'option')
       row.tabIndex = -1
       const on = selected.includes(tag.id)
       row.setAttribute('aria-selected', String(on))
-      row.append(tagBadge(tag))
-      const check = icon('check', 16)
-      check.classList.add('tag-picker-check')
-      check.toggleAttribute('hidden', !on)
-      row.append(check)
+      paintTag(row, tag.color)
+      row.title = tag.name
+      row.append(el('span', 'tag-name', tag.name))
+      if (on) {
+        const cross = icon('x', 13)
+        cross.classList.add('tag-picker-remove')
+        row.append(cross)
+      }
       rows.push(row)
     }
     const text = query.trim()
     if (text && !exact()) {
-      const create = button('tag-picker-option tag-picker-create', '', () => void createTag())
+      const create = button('tag-pill tag-picker-option tag-picker-create', '', () => void createTag())
       create.id = `tagPickerOption-${rows.length}`
       create.setAttribute('role', 'option')
       create.setAttribute('aria-selected', 'false')
       create.tabIndex = -1
-      create.append(icon('plus', 16), el('span', 'tag-picker-name', tr(`创建 “${text}”`, `Create “${text}”`)))
+      create.append(icon('plus', 14), el('span', 'tag-name', tr(`创建 “${text}”`, `Create “${text}”`)))
       rows.push(create)
     }
     if (!rows.length) list.replaceChildren(el('p', 'tag-picker-empty', tr('还没有标签，输入名称即可创建。', 'No tags yet. Type a name to create one.')))

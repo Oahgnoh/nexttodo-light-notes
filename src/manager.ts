@@ -1,4 +1,4 @@
-import { nameKey, tagIndex, tagName, tagTitle, type Catalog } from './tags'
+import { nameKey, tagIndex, tagName, type Catalog } from './tags'
 import type { Notebook } from './notes'
 import { icon, paintTag } from './tag-ui'
 import './manager.css'
@@ -43,7 +43,7 @@ export function createTagManager(book: Notebook, refresh: () => Promise<void>) {
       const row = document.createElement('button')
       row.className = 'tags-row'
       row.dataset.tag = tag.id
-      row.title = tagTitle(tag.name)
+      row.title = tag.name
       row.setAttribute('aria-haspopup', 'dialog')
       const dot = document.createElement('span')
       dot.className = 'tag-dot'
@@ -56,7 +56,7 @@ export function createTagManager(book: Notebook, refresh: () => Promise<void>) {
       const n = counts.get(tag.id) ?? 0
       value.textContent = tr(`${n} 篇`, `${n} ${n === 1 ? 'note' : 'notes'}`)
       row.append(dot, label, value, icon('chevron-right', 18))
-      row.onclick = () => void open(row.title, { id: tag.id })
+      row.onclick = () => void open(tr('编辑标签', 'Edit tag'), { id: tag.id })
       content.append(row)
     }
     if (!content.childElementCount) {

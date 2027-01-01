@@ -1,4 +1,4 @@
-import { colors, deleteTags, isCustomColor, nameKey, nameLimit, readCatalog, saveCatalog, tagName, tagTitle, type Catalog, type Color, type Preset, type Tag } from './tags'
+import { colors, deleteTags, isCustomColor, nameKey, nameLimit, readCatalog, saveCatalog, tagName, type Catalog, type Color, type Preset, type Tag } from './tags'
 import { icon, paintTag } from './tag-ui'
 import { parseHex, tones, type Hex } from './color'
 import { colorPicker } from './color-picker'
@@ -168,7 +168,7 @@ function init(catalog: Catalog) {
     void commit({ ...catalog, items })
   }
   if (original) remove.onclick = async () => {
-    const prompt = tr(`删除“${tagTitle(original.name)}”？将从所有笔记移除此标签，不会删除笔记。`, `Remove “${tagTitle(original.name)}” from all notes? Notes will not be deleted.`)
+    const prompt = tr(`删除“${original.name}”？将从所有笔记移除此标签，不会删除笔记。`, `Remove “${original.name}” from all notes? Notes will not be deleted.`)
     if (await nt.ui.confirm(prompt)) void commit(deleteTags(catalog, new Set([original.id])))
   }
 }

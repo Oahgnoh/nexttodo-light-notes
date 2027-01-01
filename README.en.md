@@ -17,11 +17,11 @@ Tap the settings gear at the top right of Light Notes:
 
 - **Storage estimate** shows the space used by saved data and the percentage of the limit.
 - **Export all notes** lets you save a ZIP or copy merged Markdown.
-- **Manage tags** shows each tag’s color, name and note count. Search appears above 12 tags. Choose **New tag** or tap a tag to edit its name and color. Tap the rainbow swatch to open the color picker. Drag across the hue bar and color area or enter HEX or RGB values. Tap the swatch again to collapse the picker. Check the preview, then choose **Create** or **Save**, or press Enter in a text field. Deleting a tag requires confirmation and never deletes notes.
+- **Manage tags** shows each tag’s color, plain name and note count. Search appears above 12 tags. Choose **New tag** or tap a tag to edit its name and color. Tap the rainbow swatch to open the color picker. Drag across the hue bar and color area or enter HEX or RGB values. Tap the swatch again to collapse the picker. Check the preview, then choose **Create** or **Save**, or press Enter in a text field. Deleting a tag requires confirmation and never deletes notes.
 
 ## FAQ
 
-**How do tags work?** While editing or using Quick note, choose **＋** below the title to open the tag picker. Tap a tag to add or remove it, or type a name and press Enter to create and attach it. The window closes after that single action; choose **＋** again to add another tag. The × removes a tag from this note only. Remember to choose **Save** in Quick note. Tags are separate from Markdown; typing `#work` does not create a tag.
+**How do tags work?** While editing or using Quick note, choose **＋** below the title to open the tag picker. Its colored tag buttons wrap across rows, and selected tags include a ×. Tap a tag to add or remove it, or type a name and press Enter to create and attach it. The window closes after that single action; choose **＋** again to add another tag. The × removes a tag from this note only. Remember to choose **Save** in Quick note. Tags are separate from Markdown; typing `#work` does not create a tag.
 
 Tags use the colored text and tinted backgrounds of NextTodo task labels. Choose the default, one of 14 system colors or a custom color. Each note in the list shows all its tags, wrapping to additional lines as needed. In the reading view, tap the title, text or a tag to edit in place. On your phone, the top-left back label reads **Note details** after opening a note.
 
