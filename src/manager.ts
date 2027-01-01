@@ -7,21 +7,13 @@ const byId = <T extends HTMLElement = HTMLElement>(id: string) => document.getEl
 const tr = (zh: string, en: string) => nt.context.language === 'zh' ? zh : en
 const setText = (el: HTMLElement, text: string) => { if (el.textContent !== text) el.textContent = text }
 
-export type TagManagerOptions = {
-  onBack: () => void
-}
-
 /** The tag page lives inside Light Notes so forward and back use the note transitions. */
-export function createTagManager(book: Notebook, { onBack }: TagManagerOptions) {
+export function createTagManager(book: Notebook) {
   const root = byId('tagsPage')
-  const backButton = byId<HTMLButtonElement>('tagsBack')
-  const title = byId('tagTitle')
-  const compose = byId('createTagForm')
   const newName = byId<HTMLInputElement>('newTagName')
   const submit = byId<HTMLButtonElement>('createTag')
   const list = byId('tagList')
   const notice = byId('tagError')
-  const summary = byId('tagSummary')
 
   let catalog: Catalog = book.catalog
   let editingId: string | undefined
@@ -58,13 +50,7 @@ export function createTagManager(book: Notebook, { onBack }: TagManagerOptions) 
     return ''
   }
   function updateChrome() {
-    setText(title, tr('标签管理', 'Manage tags'))
-    const backLabel = tr('返回笔记', 'Back to notes')
-    backButton.setAttribute('aria-label', backLabel)
-    backButton.title = backLabel
-    compose.hidden = false
-    const count = catalog.items.length
-    setText(summary, count ? tr(`${count} 个标签`, `${count} tag${count === 1 ? '' : 's'}`) : '')
+    root.setAttribute('aria-label', tr('标签管理', 'Manage tags'))
   }
 
   function translate() {
@@ -369,10 +355,6 @@ export function createTagManager(book: Notebook, { onBack }: TagManagerOptions) 
     return true
   }
 
-  async function goBack() {
-    if (!await back()) onBack()
-  }
-  backButton.onclick = () => void goBack()
   newName.addEventListener('input', () => { clearError(); updateCompose() })
   async function addTag() {
     if (saving) return

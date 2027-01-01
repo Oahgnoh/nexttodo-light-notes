@@ -174,12 +174,9 @@ export async function tagPicker(options: TagPickerOptions) {
   function toggle(tag: Tag) {
     if (saving) return
     selected = selected.includes(tag.id) ? selected.filter(id => id !== tag.id) : [...selected, tag.id]
-    query = ''
-    search.value = ''
     feedback.textContent = ''
-    draw()
     options.onSelect([...selected])
-    search.focus({ preventScroll: true })
+    popup.close()
   }
 
   async function createTag() {
@@ -211,11 +208,8 @@ export async function tagPicker(options: TagPickerOptions) {
     popup.inert = false
     popup.removeAttribute('aria-busy')
     saving = false
-    query = ''
-    search.value = ''
-    draw()
     options.onSelect([...selected])
-    search.focus({ preventScroll: true })
+    popup.close()
   }
 
   search.oninput = () => {

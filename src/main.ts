@@ -37,7 +37,7 @@ const label = (el: HTMLElement, text: string) => {
 }
 const untitled = () => tr('未命名笔记', 'Untitled note')
 const nameOf = (n: Note) => noteSummary(n).title || untitled()
-const tagManager = createTagManager(book, { onBack: () => void leaveManager() })
+const tagManager = createTagManager(book)
 let ready = false
 let editing = false
 let busy = false
@@ -45,6 +45,7 @@ let error = ''
 let saveTimer: number | undefined
 let refreshTimer: number | undefined
 let offBack: (() => void) | undefined
+let backTitle: string | undefined
 let listScroll = 0
 let menuOpen = false
 let tagsOpen = false
@@ -528,10 +529,11 @@ function render() {
   // The host renders Markdown asynchronously. Drop the previous article while
   // off screen so it cannot flash when the next note is opened on a phone.
   if (!book.current) markdown.removeAttribute('text')
-  if (split || (!managerOpen && !book.current)) {
+  if (!managerOpen && (split || !book.current)) {
     offBack?.()
     offBack = undefined
-  } else if (!offBack) watchBack()
+    backTitle = undefined
+  } else watchBack()
   if (!byId('library').hidden) list()
   showNote()
 }
@@ -607,8 +609,11 @@ async function back() {
 }
 
 function watchBack() {
+  const title = managerOpen ? tr('标签管理', 'Manage tags') : tr('笔记详情', 'Note details')
+  if (offBack && backTitle === title) return
   offBack?.()
-  offBack = nt.ui.onBack(() => { offBack = undefined; routeBack() })
+  backTitle = title
+  offBack = nt.ui.onBack(() => { offBack = undefined; backTitle = undefined; routeBack() }, { title })
 }
 
 async function openManager(at: HTMLElement) {

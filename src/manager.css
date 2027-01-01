@@ -4,18 +4,6 @@
   padding: 10px max(12px, var(--nt-card-margin)) calc(24px + env(safe-area-inset-bottom));
 }
 .tags-page[aria-busy] { cursor: progress; }
-.tags-head { display: flex; align-items: center; gap: 8px; min-height: 44px; margin-bottom: 10px; }
-.tags-title {
-  flex: 1; min-width: 0; margin: 0; color: var(--nt-text);
-  font: var(--nt-title-weight) 1.35rem/1.35 var(--nt-title-font); letter-spacing: var(--nt-title-tracking);
-}
-.tags-back {
-  display: none; align-items: center; gap: 2px; min-height: 40px; margin-left: -8px; padding: 0 8px 0 4px;
-  border: 0; border-radius: 10px; background: transparent; color: var(--nt-text-variant);
-  font: inherit; font-size: 14px; font-weight: 500;
-}
-.tags-back nt-icon { flex: none; pointer-events: none; }
-.tags-summary { flex: none; color: var(--nt-text-variant); font-size: 13px; font-variant-numeric: tabular-nums; }
 .tags-compose {
   display: flex; align-items: center; gap: 4px; min-height: 50px; padding: 4px 4px 4px 12px;
   border: 1px solid var(--nt-outline-variant); border-radius: var(--nt-radius-small); background: var(--nt-surface-high);
@@ -99,20 +87,18 @@
 .tags-empty span { font-size: 13px; line-height: 1.45; }
 
 @media (hover: hover) {
-  .tags-row:hover, .tags-back:hover, .tags-save-name:hover { background: var(--nt-press); }
+  .tags-row:hover, .tags-save-name:hover { background: var(--nt-press); }
   .tags-row:hover { color: var(--nt-text); }
   .tags-row:hover nt-icon { opacity: 1; }
-  .tags-back:hover { color: var(--nt-text); }
   .tags-delete:hover { background: var(--nt-error-container); }
   .tags-swatch:hover .tag-hue { transform: scale(1.13); }
 }
-.tags-row:focus-visible, .tags-back:focus-visible, .tags-delete:focus-visible, .tags-save-name:focus-visible,
+.tags-row:focus-visible, .tags-delete:focus-visible, .tags-save-name:focus-visible,
 .tags-swatch:focus-visible, .tags-compose button:focus-visible { outline: 2px solid var(--nt-primary); outline-offset: -2px; }
 .tags-swatch:focus-visible { outline-offset: -4px; }
 .tags-delete:focus-visible, .tags-save-name:focus-visible { outline-offset: -5px; }
 @media (min-width: 720px) {
   .tags-page { padding-top: 24px; }
-  .tags-back { display: inline-flex; }
 }
 @media (max-width: 359px) {
   .tags-row { gap: 9px; padding-inline: 12px; }
