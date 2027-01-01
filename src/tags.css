@@ -9,7 +9,7 @@
 [data-color="gray"] { --tag: var(--nt-color-gray, var(--nt-text-variant)); }
 
 /* Use the same white lettering on every swatch, with the theme's light ink on older WebViews. */
-:root { --tag-dark: var(--nt-text); --tag-ink: var(--nt-surface); }
+:root { --tag-height: 22px; --tag-dark: var(--nt-text); --tag-ink: var(--nt-surface); }
 :root[data-nt-scheme="dark"] { --tag-dark: var(--nt-surface); --tag-ink: var(--nt-text); }
 @supports (color: contrast-color(red)) {
   [data-color] { --tag-ink: contrast-color(var(--tag-dark)); }
@@ -18,16 +18,16 @@
 .tag-name, .tag-new { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tag-pill, .tag-add {
   display: inline-flex; gap: 6px; align-items: center; justify-content: center; flex: 0 1 auto; min-width: 0; max-width: 100%;
-  min-height: 28px; padding: 3px 7px; border: 0; border-radius: 7px; color: var(--nt-text);
-  background: transparent; font: inherit; font-size: 13px; font-weight: 500; line-height: 1.2;
+  min-height: var(--tag-height); padding: 0 6px; border: 0; border-radius: 6px; color: var(--nt-text);
+  background: transparent; font: inherit; font-size: 12px; font-weight: 500; line-height: 1.25;
   -webkit-tap-highlight-color: transparent; touch-action: manipulation;
 }
 .tag-pill { background: var(--tag); color: var(--tag-ink); }
 .tag-field .tag-name { max-width: min(180px, 34vw); }
-.tag-pill-edit { gap: 0; padding: 2px 1px 2px 7px; }
+.tag-pill-edit { gap: 0; padding-inline-end: 0; }
 .tag-remove {
   display: inline-flex; align-items: center; justify-content: center; flex: none;
-  width: 24px; height: 24px; min-height: 0; padding: 0; margin: 0; border: 0; border-radius: 6px;
+  width: 24px; height: var(--tag-height); min-height: 0; padding: 0; margin: 0; border: 0; border-radius: 6px;
   appearance: none; -webkit-appearance: none; background: transparent; color: inherit;
   font: inherit; line-height: 0; opacity: .85; cursor: pointer;
   -webkit-tap-highlight-color: transparent; touch-action: manipulation;
@@ -90,5 +90,9 @@ button.tag-pill:active { transform: scale(.97); }
   .tag-picker-empty { padding: 8px 8px 10px; }
 }
 @media (pointer: coarse) {
-  .tag-field .tag-pill, .tag-field .tag-add { min-height: 32px; }
+  /* Extend touch targets into the gaps without enlarging the coloured labels. */
+  button.tag-pill, .tag-remove, .tag-add { position: relative; }
+  button.tag-pill::after, .tag-remove::after, .tag-add::after { content: ''; position: absolute; inset: -2px 0; }
+  .tag-field { row-gap: 10px; }
+  .tag-field button::after { inset-block: -5px; }
 }
