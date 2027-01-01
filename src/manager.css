@@ -1,9 +1,18 @@
-.tags-page {
-  grid-column: 1/-1; align-self: stretch; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
-  width: 100%; max-width: 680px; margin: 0 auto;
-  padding: 10px max(12px, var(--nt-card-margin)) calc(24px + env(safe-area-inset-bottom));
+[hidden] { display: none !important; }
+/* NextTodo sizes the settings frame to its content and owns scrolling. */
+main { max-width: 680px; margin: 0 auto; padding: 10px max(10px, var(--nt-card-margin)) 16px; }
+.library-settings { border-radius: var(--nt-radius); background: var(--nt-surface-high); overflow: hidden; }
+.capacity-info { padding: 14px; border-bottom: .5px solid var(--nt-outline-variant); }
+#exportAll {
+  display: flex; gap: 10px; align-items: center; width: 100%; min-height: 46px; padding: 8px 14px;
+  background: transparent; color: var(--nt-primary); border-radius: 0; font-size: 15px; white-space: normal;
 }
-.tags-page[aria-busy] { cursor: progress; }
+#exportAll:is(:hover, :active) { background: var(--nt-press); }
+#exportAll:focus-visible { outline: 2px solid var(--nt-primary); outline-offset: -2px; }
+#loadError { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; }
+#reload { flex: none; margin-inline-start: auto; padding: 0 8px; background: transparent; color: inherit; }
+#tagHeading { margin: 20px 4px 8px; font-size: 15px; font-weight: 600; }
+#tagManager[aria-busy] { cursor: progress; }
 .tags-compose {
   display: flex; align-items: center; gap: 4px; min-height: 50px; padding: 4px 4px 4px 12px;
   border: 1px solid var(--nt-outline-variant); border-radius: var(--nt-radius-small); background: var(--nt-surface-high);
@@ -11,12 +20,12 @@
 }
 .tags-compose:focus-within { border-color: var(--nt-primary); }
 .tags-compose > nt-icon { flex: none; color: var(--nt-text-variant); pointer-events: none; }
-.tags-page .tags-compose input {
+.tags-compose input {
   flex: 1; width: auto; min-width: 0; height: 40px; min-height: 40px; padding: 0 6px;
   border: 0; border-radius: 0; outline: none; box-shadow: none; background: transparent; appearance: none;
   color: var(--nt-text); font: inherit; font-size: 15px;
 }
-.tags-page .tags-compose input::placeholder { color: var(--nt-text-variant); opacity: .78; }
+.tags-compose input::placeholder { color: var(--nt-text-variant); opacity: .78; }
 .tags-compose button {
   flex: none; min-height: 36px; padding: 0 13px; border: 0; border-radius: 10px;
   background: var(--nt-primary); color: var(--nt-on-primary); font: inherit; font-size: 13px; font-weight: 600;
@@ -45,12 +54,12 @@
   display: flex; align-items: center; gap: 10px; min-height: 56px; padding: 6px 8px 4px 14px;
   transition: box-shadow .16s ease;
 }
-.tags-page .tags-name-input {
+.tags-edit-name .tags-name-input {
   flex: 1; width: auto; min-width: 0; height: 40px; min-height: 40px; margin: 0; padding: 0 10px;
-  border: 0; border-radius: 8px; outline: none; background: var(--tag-fill); box-shadow: none; appearance: none;
-  color: var(--nt-text); font: inherit; font-size: 16px; font-weight: 600; line-height: 1.35;
+  border: 0; border-radius: 8px; outline: none; background: var(--tag); box-shadow: none; appearance: none;
+  color: var(--tag-ink); font: inherit; font-size: 16px; font-weight: 600; line-height: 1.35;
 }
-.tags-page .tags-name-input:focus-visible { outline: 2px solid var(--tag); outline-offset: -2px; }
+.tags-name-input:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
 .tags-save-name {
   display: grid; place-items: center; flex: none; width: 38px; height: 38px; min-height: 38px; padding: 0;
   border: 0; border-radius: 50%; background: transparent; color: var(--nt-primary);
@@ -96,8 +105,8 @@
 .tags-swatch:focus-visible, .tags-compose button:focus-visible { outline: 2px solid var(--nt-primary); outline-offset: -2px; }
 .tags-swatch:focus-visible { outline-offset: -4px; }
 .tags-delete:focus-visible, .tags-save-name:focus-visible { outline-offset: -5px; }
-@media (min-width: 720px) {
-  .tags-page { padding-top: 24px; }
+@media (max-width: 319px) {
+  .tags-colors { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 @media (max-width: 359px) {
   .tags-row { gap: 9px; padding-inline: 12px; }

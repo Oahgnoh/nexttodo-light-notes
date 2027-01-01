@@ -1,0 +1,14 @@
+.capacity-info { --meter: var(--nt-primary); }
+.capacity-info[data-level="warning"] { --meter: var(--nt-warn); }
+.capacity-info[data-level="critical"] { --meter: var(--nt-error); }
+.usage { flex: 1; min-width: 0; font-size: 13px; }
+#capacityText { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 8px; font-variant-numeric: tabular-nums; }
+#capacityLabel { margin-right: auto; font-weight: 600; }
+#capacityAmount { color: var(--nt-text-variant); }
+#capacityMeter { height: 5px; margin-block: 8px 2px; border-radius: 5px; background: var(--nt-outline-variant); }
+#capacityMeter div { width: var(--used); height: 100%; background: var(--meter); border-radius: inherit; }
+#capacityWarning { display: flex; align-items: center; gap: 6px; margin-top: 8px; color: var(--nt-error); }
+#capacityWarning nt-icon { flex: none; }
+@media (prefers-reduced-motion: no-preference) {
+  #capacityMeter div { transition: width .24s ease, background-color .2s ease; }
+}

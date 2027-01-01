@@ -12,7 +12,6 @@
         <nt-empty icon="book-open"><span id="welcome"></span><span slot="sub" id="intro"></span></nt-empty>
         <nt-button id="first"><nt-icon name="plus" size="18"></nt-icon><span id="create"></span></nt-button>
       </section>
-      <button type="button" class="icon-button" id="emptyMore" aria-haspopup="menu" hidden><nt-icon name="ellipsis"></nt-icon></button>
       <aside id="library" hidden>
         <div class="bar">
           <div class="search">
@@ -21,7 +20,6 @@
             <button type="button" class="icon-button" id="clearQuery"><nt-icon name="x" size="16" aria-hidden="true"></nt-icon></button>
           </div>
           <nt-button id="add"><nt-icon name="plus" size="18"></nt-icon><span id="new"></span></nt-button>
-          <button type="button" class="icon-button" id="libraryMore" aria-haspopup="menu"><nt-icon name="ellipsis"></nt-icon></button>
         </div>
         <div id="tagFilters" role="group" hidden></div>
         <div id="results" class="scroll">
@@ -57,25 +55,11 @@
           </nt-card>
         </div>
       </article>
-      <section id="tagsPage" class="tags-page" aria-label="标签管理" hidden>
-        <div id="createTagForm" class="tags-compose">
-          <nt-icon name="plus" size="17" aria-hidden="true"></nt-icon>
-          <input id="newTagName" type="text" maxlength="32" autocomplete="off" spellcheck="false" placeholder="输入标签名称…" aria-label="新标签名称" />
-          <button id="createTag" type="button" disabled>添加</button>
-        </div>
-        <p id="tagError" class="tags-alert" role="alert" hidden></p>
-        <section id="tagList" class="tags-list" aria-label="标签列表"></section>
-      </section>
     </main>
     <div id="capacityInfo" class="capacity-info" role="status" hidden>
-      <div class="usage">
-        <div id="capacityText"><span id="capacityLabel"></span><span id="capacityAmount"></span><strong id="capacityPercent"></strong></div>
-        <div id="capacityMeter" role="meter" aria-labelledby="capacityLabel" aria-valuemin="0"><div></div></div>
-        <div id="capacityWarning" hidden><nt-icon name="triangle-alert" size="15" aria-hidden="true"></nt-icon><span id="capacityHint"></span></div>
-      </div>
+      <div class="usage"></div>
       <button id="capacityClose" class="icon-button" type="button"><nt-icon name="x" size="18"></nt-icon></button>
     </div>
-    <div id="preparing" role="status" hidden></div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

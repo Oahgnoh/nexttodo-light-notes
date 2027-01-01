@@ -15,9 +15,9 @@ body { display: flex; flex-direction: column; }
 #app.split #library { border-inline-end: .5px solid var(--nt-outline-variant); }
 #start { grid-column: 1/-1; align-self: center; text-align: center; padding: 44px var(--nt-space) calc(44px + 9vh); overflow: auto; max-height: 100%; }
 #start nt-empty { padding: 0 0 24px; }
-#emptyMore { position: absolute; top: 8px; right: var(--inset); }
 aside, article { display: flex; flex-direction: column; min-width: 0; }
 .bar { display: flex; align-items: center; gap: 8px; padding: 10px var(--inset) 4px; }
+.bar #add { flex: none; }
 .icon-button {
   display: grid; place-items: center; flex: none; width: 40px; height: 40px; padding: 0;
   border-radius: 50%; background: none; color: var(--nt-text-variant);
@@ -49,11 +49,10 @@ input::placeholder { color: var(--nt-text-variant); opacity: .82; }
 :is(#tagFilters, .row-tags) .tag-name { max-width: min(112px, 30vw); }
 #tagFilters .tag-pill { flex: none; }
 #tagFilters .tag-pill[aria-pressed="true"] { box-shadow: inset 0 0 0 1.5px currentColor; }
-#tagFilters .tag-pill:focus-visible { outline-offset: 1px; }
+#tagFilters .tag-pill:focus-visible { outline-color: var(--nt-text); outline-offset: 1px; }
 #noteTags { margin: 3px 0 7px; }
 #noteTags:not([hidden]) + .meta { margin-top: 0; }
-.row-tags { display: flex; gap: 4px; align-items: center; padding: 0 0 5px; margin: 0 0 0 var(--lead); }
-.row-tags .tag-extra { padding-inline: 3px; font-size: 12px; color: var(--nt-text-variant); flex: none; }
+.row-tags { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; padding: 0 0 5px; margin: 0 0 0 var(--lead); }
 nt-button, button { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
 #results { --divider: var(--nt-separator-inset); --lead: 0px; --star-size: 15px; --gap: 8px; }
 #stars { --lead: calc(var(--star-size) + var(--gap)); }
@@ -158,34 +157,14 @@ header { padding: 10px var(--nt-space) 14px; border-bottom: .5px solid var(--nt-
 }
 /* Reserve space for notices rather than covering the editor or Done button. */
 .capacity-info { width: min(520px, 100% - 20px); margin: 0 auto 10px; max-height: 34vh; overflow: auto; flex: none; }
-.capacity-info, #preparing {
+.capacity-info {
   border: 1px solid var(--nt-outline-variant); border-radius: var(--nt-radius-small);
   background: var(--nt-surface-high); color: var(--nt-text); font-size: 14px;
-}
-.capacity-info { --meter: var(--nt-primary); display: flex; gap: 8px; align-items: center; padding: 10px 6px 10px 14px; }
-.capacity-info[data-level="warning"] { --meter: var(--nt-warn); }
-.capacity-info[data-level="critical"] { --meter: var(--nt-error); }
-.usage { flex: 1; min-width: 0; font-size: 13px; }
-#capacityText { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 8px; font-variant-numeric: tabular-nums; }
-#capacityLabel { margin-right: auto; font-weight: 600; }
-#capacityAmount { color: var(--nt-text-variant); }
-#capacityMeter { height: 5px; margin-block: 8px 2px; border-radius: 5px; background: var(--nt-outline-variant); }
-#capacityMeter div { width: var(--used); height: 100%; background: var(--meter); border-radius: inherit; }
-#capacityWarning { display: flex; align-items: center; gap: 6px; margin-top: 8px; color: var(--nt-error); }
-#capacityWarning nt-icon { flex: none; }
-#preparing {
-  position: fixed; bottom: 16px; align-self: center; display: flex; align-items: center; gap: 10px;
-  padding: 10px 16px; box-shadow: 0 4px 16px var(--nt-press);
+  display: flex; gap: 8px; align-items: center; padding: 10px 6px 10px 14px;
 }
 @media (prefers-reduced-motion: no-preference) {
   .note-actions[open] { animation: menu-in .13s ease-out; }
   .capacity-info, #problem { animation: panel-in .16s ease-out; }
-  #capacityMeter div { transition: width .24s ease, background-color .2s ease; }
-  #preparing::before {
-    content: ''; width: 13px; height: 13px; border-radius: 50%; border: 2px solid var(--nt-outline-variant);
-    border-top-color: var(--nt-primary); animation: spin .8s linear infinite;
-  }
-  @keyframes spin { to { transform: rotate(1turn); } }
   @keyframes menu-in { from { opacity: 0; transform: scale(.96); } }
   @keyframes panel-in { from { opacity: 0; transform: translateY(5px); } }
 }

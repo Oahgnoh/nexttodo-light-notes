@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="zh">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>轻记</title>
+    <link rel="stylesheet" href="/src/tags.css" />
+  </head>
+  <body>
+    <main>
+      <div id="loadError" class="tags-alert" role="alert" hidden>
+        <span id="loadMessage"></span><button type="button" id="reload"></button>
+      </div>
+      <div class="library-settings">
+        <div id="capacityInfo" class="capacity-info" hidden><div class="usage"></div></div>
+        <button id="exportAll" type="button" disabled>
+          <nt-icon name="download" size="18" aria-hidden="true"></nt-icon><span id="exportLabel"></span>
+        </button>
+      </div>
+      <section id="tagManager" aria-labelledby="tagHeading" hidden>
+        <h2 id="tagHeading"></h2>
+        <div class="tags-compose">
+          <nt-icon name="plus" size="17" aria-hidden="true"></nt-icon>
+          <input id="newTagName" type="text" maxlength="32" autocomplete="off" spellcheck="false" />
+          <button id="createTag" type="button" disabled></button>
+        </div>
+        <p id="tagError" class="tags-alert" role="alert" hidden></p>
+        <section id="tagList" class="tags-list"></section>
+      </section>
+    </main>
+    <script type="module" src="/src/settings.ts"></script>
+  </body>
+</html>

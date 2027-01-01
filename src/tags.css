@@ -8,8 +8,14 @@
 [data-color="pink"] { --tag: var(--nt-color-pink, var(--nt-chart-5)); }
 [data-color="gray"] { --tag: var(--nt-color-gray, var(--nt-text-variant)); }
 
-/* Keep the same hue on every surface, with enough contrast for small text. */
-[data-color] { --tag-fill: color-mix(in srgb, var(--tag) 32%, var(--nt-surface-high)); }
+/* Only the lettering changes contrast. Keep the fill identical to the host swatch. */
+:root { --tag-dark: var(--nt-text); --tag-light: var(--nt-surface); }
+:root[data-nt-scheme="dark"] { --tag-dark: var(--nt-surface); --tag-light: var(--nt-text); }
+[data-color] { --tag-ink: var(--tag-dark); }
+[data-color="purple"] { --tag-ink: var(--tag-light); }
+@supports (color: contrast-color(red)) {
+  [data-color] { --tag-ink: contrast-color(var(--tag)); }
+}
 .tag-field { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; min-width: 0; }
 .tag-name, .tag-new { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tag-pill, .tag-add {
@@ -18,29 +24,29 @@
   background: transparent; font: inherit; font-size: 13px; font-weight: 500; line-height: 1.2;
   -webkit-tap-highlight-color: transparent; touch-action: manipulation;
 }
-.tag-pill { background: var(--tag-fill); }
+.tag-pill { background: var(--tag); color: var(--tag-ink); }
 .tag-field .tag-name { max-width: min(180px, 34vw); }
 .tag-pill-edit { gap: 0; padding: 2px 1px 2px 7px; }
 .tag-remove {
   display: inline-flex; align-items: center; justify-content: center; flex: none;
   width: 24px; height: 24px; min-height: 0; padding: 0; margin: 0; border: 0; border-radius: 6px;
   appearance: none; -webkit-appearance: none; background: transparent; color: inherit;
-  font: inherit; line-height: 0; opacity: .6; cursor: pointer;
+  font: inherit; line-height: 0; opacity: .85; cursor: pointer;
   -webkit-tap-highlight-color: transparent; touch-action: manipulation;
 }
 .tag-remove nt-icon { display: inline-flex; pointer-events: none; }
 .tag-add { color: var(--nt-text-variant); min-width: 30px; padding-inline: 8px; }
 .tag-add nt-icon { color: inherit; }
 .tag-add-label { color: var(--nt-text-variant); }
-button.tag-pill:active { background: color-mix(in srgb, var(--tag) 44%, var(--nt-surface-high)); }
+button.tag-pill:active { transform: scale(.97); }
 .tag-add:is(:active, [aria-expanded="true"]) { background: var(--nt-press); color: var(--nt-text); }
 @media (hover: hover) {
-  button.tag-pill:hover { background: color-mix(in srgb, var(--tag) 40%, var(--nt-surface-high)); }
+  button.tag-pill:hover { text-decoration: underline; text-underline-offset: 2px; }
   .tag-add:hover { background: var(--nt-press); color: var(--nt-text); }
   .tag-remove:hover { opacity: 1; background: var(--nt-press); }
 }
-:is(.tag-pill, .tag-add):focus-visible { outline: 2px solid var(--nt-primary); outline-offset: -2px; }
-.tag-remove:focus-visible { outline: 2px solid var(--nt-primary); outline-offset: -2px; }
+.tag-add:focus-visible { outline: 2px solid var(--nt-primary); outline-offset: -2px; }
+.tag-pill:focus-visible, .tag-remove:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
 
 /* Anchored popover in the same visual family as the note's ··· menu. */
 .tag-picker {

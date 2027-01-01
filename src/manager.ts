@@ -7,9 +7,8 @@ const byId = <T extends HTMLElement = HTMLElement>(id: string) => document.getEl
 const tr = (zh: string, en: string) => nt.context.language === 'zh' ? zh : en
 const setText = (el: HTMLElement, text: string) => { if (el.textContent !== text) el.textContent = text }
 
-/** The tag page lives inside Light Notes so forward and back use the note transitions. */
-export function createTagManager(book: Notebook) {
-  const root = byId('tagsPage')
+export function createTagManager(book: Notebook, refresh: () => Promise<void>) {
+  const root = byId('tagManager')
   const newName = byId<HTMLInputElement>('newTagName')
   const submit = byId<HTMLButtonElement>('createTag')
   const list = byId('tagList')
@@ -19,7 +18,7 @@ export function createTagManager(book: Notebook) {
   let editingId: string | undefined
   let saving = false
   let confirming = false
-  let writeDone: Promise<void> = Promise.resolve()
+  let writeDone: Promise<boolean> = Promise.resolve(true)
   const blurTimers = new WeakMap<HTMLInputElement, number>()
 
   function cancelBlur(input: HTMLInputElement) {
@@ -49,16 +48,13 @@ export function createTagManager(book: Notebook) {
     }
     return ''
   }
-  function updateChrome() {
-    root.setAttribute('aria-label', tr('标签管理', 'Manage tags'))
-  }
-
   function translate() {
+    setText(byId('tagHeading'), tr('标签管理', 'Manage tags'))
     newName.placeholder = tr('输入标签名称…', 'Tag name…')
     newName.setAttribute('aria-label', tr('新标签名称', 'New tag name'))
     setText(submit, tr('添加', 'Add'))
     list.setAttribute('aria-label', tr('标签列表', 'Tags'))
-    draw()
+    draw(list.querySelector<HTMLInputElement>('.tags-name-input')?.value)
   }
 
   function write(next: Catalog) {
@@ -66,7 +62,7 @@ export function createTagManager(book: Notebook) {
     saving = true
     root.setAttribute('aria-busy', 'true')
     updateCompose()
-    const work = (async () => {
+    writeDone = (async () => {
       try {
         await book.updateCatalog(catalog, next)
         catalog = next
@@ -74,10 +70,10 @@ export function createTagManager(book: Notebook) {
         return true
       } catch (e) {
         if (e instanceof Error && e.message === 'tag_conflict') {
-          catalog = book.catalog
           editingId = undefined
+          await refresh()
           draw()
-          showError(tr('标签已在别处更新，已载入最新内容。', 'Tags changed elsewhere. The latest version is shown now.'))
+          showError(tr('标签已在别处更新，请核对后重试。', 'Tags changed elsewhere. Review them and try again.'))
         } else {
           showError(tr('未能保存修改，请检查存储空间后重试。', 'Could not save the change. Check storage and try again.'))
         }
@@ -88,8 +84,7 @@ export function createTagManager(book: Notebook) {
         updateCompose()
       }
     })()
-    writeDone = work.then(() => {})
-    return work
+    return writeDone
   }
 
   async function saveName(id: string, input: HTMLInputElement) {
@@ -306,50 +301,26 @@ export function createTagManager(book: Notebook) {
   }
 
   function draw(draft?: string) {
-    updateChrome()
     if (editingId && !current(editingId)) editingId = undefined
     renderList(draft)
   }
 
-  function open() {
-    catalog = book.catalog
-    editingId = undefined
-    clearError()
-    newName.value = ''
-    updateCompose()
-    draw()
-  }
-
   function sync(next: Catalog) {
-    if (sameCatalog(catalog, next)) {
-      if (!editingId) renderList()
-      return
-    }
+    if (sameCatalog(catalog, next)) return
+    const previous = editingId && current(editingId)
     catalog = next
     const draft = list.querySelector<HTMLInputElement>('.tags-name-input')?.value
-    if (editingId && !current(editingId)) editingId = undefined
+    if (previous && current(previous.id)?.name !== previous.name) {
+      editingId = undefined
+      showError(tr('标签已在别处更新，请核对后重试。', 'Tags changed elsewhere. Review them and try again.'))
+    }
     draw(draft)
   }
 
-  /** Returns true when an open editor consumed Back and the manager stays visible. */
-  async function back() {
-    if (!editingId) return false
-    if (saving) await writeDone
-    if (!editingId) return true
+  async function flush() {
+    if (saving && !await writeDone) return false
     const input = list.querySelector<HTMLInputElement>('.tags-name-input')
-    if (input) await finishEditing(editingId, input, false)
-    return true
-  }
-
-  async function close() {
-    if (saving) await writeDone
-    if (editingId) {
-      const input = list.querySelector<HTMLInputElement>('.tags-name-input')
-      if (input && !await saveName(editingId, input) && editingId) return false
-      editingId = undefined
-      clearError()
-    }
-    return true
+    return !editingId || !input || finishEditing(editingId, input, false)
   }
 
   newName.addEventListener('input', () => { clearError(); updateCompose() })
@@ -380,5 +351,5 @@ export function createTagManager(book: Notebook) {
   })
   submit.onclick = () => void addTag()
 
-  return { open, sync, translate, back, close }
+  return { sync, translate, flush }
 }

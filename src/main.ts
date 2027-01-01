@@ -1,8 +1,8 @@
-import { Notebook, ordered, noteSummary, noteMarkdown, listDateKind, capacityLevel, STORAGE_LIMIT, utf8Bytes, type CapacityLevel, type Note } from './notes'
+import { Notebook, ordered, noteSummary, noteMarkdown, listDateKind, utf8Bytes, type CapacityLevel, type Note } from './notes'
+import { updateCapacityInfo } from './capacity'
 import { noteGestures } from './gestures'
 import { tagIndex, type Tag } from './tags'
 import { renderTags, tagPicker, tagPill } from './tag-ui'
-import { createTagManager } from './manager'
 
 const book = new Notebook(nt.storage)
 const byId = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T
@@ -24,10 +24,7 @@ const results = byId('results')
 const filters = byId('tagFilters')
 const noteTags = byId('noteTags')
 const star = byId('star')
-const libraryMore = byId('libraryMore')
 const capacityInfo = byId('capacityInfo')
-const capacityMeter = byId('capacityMeter')
-const tagsPage = byId('tagsPage')
 const wide = matchMedia('(min-width: 720px)')
 const reduced = matchMedia('(prefers-reduced-motion: reduce)')
 const tr = (zh: string, en: string) => nt.context.language === 'zh' ? zh : en
@@ -37,7 +34,6 @@ const label = (el: HTMLElement, text: string) => {
 }
 const untitled = () => tr('未命名笔记', 'Untitled note')
 const nameOf = (n: Note) => noteSummary(n).title || untitled()
-const tagManager = createTagManager(book)
 let ready = false
 let editing = false
 let busy = false
@@ -49,8 +45,6 @@ let backTitle: string | undefined
 let listScroll = 0
 let menuOpen = false
 let tagsOpen = false
-let managerOpen = false
-let managerReturn: HTMLElement | undefined
 let selectedTag: string | undefined
 let startupItem = nt.context.item
 let smallDate: Intl.DateTimeFormat, clock: Intl.DateTimeFormat, fullDate: Intl.DateTimeFormat
@@ -88,8 +82,6 @@ function translate() {
   for (const [id, value] of Object.entries(strings)) setText(byId(id), value)
   label(byId('more'), tr('更多操作', 'More actions'))
   label(byId('add'), strings.new)
-  label(libraryMore, tr('笔记库操作', 'Library actions'))
-  label(byId('emptyMore'), libraryMore.title)
   query.placeholder = tr('搜索笔记', 'Search notes')
   query.setAttribute('aria-label', query.placeholder)
   label(byId('clearQuery'), tr('清空搜索', 'Clear search'))
@@ -100,34 +92,12 @@ function translate() {
   editor.setAttribute('aria-label', tr('正文', 'Note text'))
   heading.setAttribute('aria-description', tr('按回车编辑标题', 'Press Enter to edit the title'))
   preview.setAttribute('aria-label', tr('正文，按回车编辑', 'Note text, press Enter to edit'))
-  setText(byId('preparing'), tr('正在准备备份…', 'Preparing backup…'))
-  setText(byId('capacityLabel'), tr('估算占用', 'Estimated use'))
-  setText(byId('capacityHint'), tr('空间即将用满，请尽快备份。', 'Almost full. Back up your notes soon.'))
   label(byId('capacityClose'), tr('关闭容量提示', 'Close storage notice'))
-  tagManager.translate()
-  if (!capacityInfo.hidden) updateCapacityInfo()
-}
-
-function updateCapacityInfo() {
-  const bytes = book.estimateBytes()
-  const level = capacityLevel(bytes)
-  const percent = Math.min(100, bytes / STORAGE_LIMIT * 100)
-  const amount = bytes < 1024 ? `${bytes} B` : `${Math.floor(bytes / 1024 * 10) / 10} KB`
-  setText(byId('capacityAmount'), `${amount} / 1 MB`)
-  setText(byId('capacityPercent'), percent > 0 && percent < 1 ? '<1%' : `${Math.floor(percent)}%`)
-  const exact = `${bytes.toLocaleString()} / ${STORAGE_LIMIT.toLocaleString()} B`
-  capacityMeter.setAttribute('aria-valuemax', String(STORAGE_LIMIT))
-  capacityMeter.setAttribute('aria-valuenow', String(Math.min(bytes, STORAGE_LIMIT)))
-  capacityMeter.setAttribute('aria-valuetext', exact)
-  capacityInfo.title = exact
-  capacityMeter.style.setProperty('--used', `${percent}%`)
-  byId('capacityWarning').hidden = level !== 'critical'
-  capacityInfo.dataset.level = level
-  return level
+  if (!capacityInfo.hidden) updateCapacityInfo(book.estimateBytes())
 }
 
 function announceCapacity() {
-  const level = updateCapacityInfo()
+  const level = updateCapacityInfo(book.estimateBytes())
   const previous = capacityNotice
   capacityNotice = level
   if (level === previous) return
@@ -166,23 +136,6 @@ async function showRecovery(text: string) {
   try {
     await nt.ui.dialog('export', { title: tr('保留笔记内容', 'Keep note text'), args: { recoveryKey: key } })
   } finally { await nt.storage.remove(key).catch(() => {}) }
-}
-
-async function prepareExport() {
-  if (busy) return
-  busy = true
-  const progress = byId('preparing')
-  const delay = window.setTimeout(() => { progress.hidden = false }, 200)
-  try {
-    if (!(await flush())) return
-    await nt.ui.dialog('export', { title: tr('导出全部笔记', 'Export all notes') })
-  } catch {
-    await nt.ui.toast(tr('无法打开导出窗口，请稍后重试。', 'Could not open export. Try again.'))
-  } finally {
-    clearTimeout(delay)
-    progress.hidden = true
-    busy = false
-  }
 }
 
 function filterBy(id?: string) {
@@ -335,16 +288,10 @@ function updateRow(el: HTMLElement, n: Note, key: string, now: Date, tags: Tag[]
   setMatch(sub, summary, key)
   const strip = el.querySelector<HTMLElement>('.row-tags')!
   strip.hidden = !tags.length
-  const signature = JSON.stringify([nt.context.language, tags.length, ...tags.slice(0, 2)])
+  const signature = JSON.stringify([nt.context.language, tags])
   if (strip.dataset.signature !== signature) {
     strip.dataset.signature = signature
-    strip.replaceChildren(...tags.slice(0, 2).map(t => tagPill(t, () => filterBy(t.id))))
-    if (tags.length > 2) {
-      const extra = document.createElement('span')
-      extra.className = 'tag-extra'
-      extra.textContent = `+${tags.length - 2}`
-      strip.append(extra)
-    }
+    strip.replaceChildren(...tags.map(t => tagPill(t, () => filterBy(t.id))))
   }
 }
 
@@ -522,16 +469,14 @@ function render() {
   }
   const empty = !book.saved.size && !book.current
   byId('app').hidden = false
-  byId('app').classList.toggle('split', split && !empty && !managerOpen)
-  byId('start').hidden = managerOpen || !empty
-  byId('emptyMore').hidden = !ready || managerOpen || !empty
-  byId('library').hidden = managerOpen || empty || (!split && !!book.current)
-  byId('detail').hidden = managerOpen || !book.current
-  tagsPage.hidden = !managerOpen
+  byId('app').classList.toggle('split', split && !empty)
+  byId('start').hidden = !empty
+  byId('library').hidden = empty || (!split && !!book.current)
+  byId('detail').hidden = !book.current
   // The host renders Markdown asynchronously. Drop the previous article while
   // off screen so it cannot flash when the next note is opened on a phone.
   if (!book.current) markdown.removeAttribute('text')
-  if (!managerOpen && (split || !book.current)) {
+  if (split || !book.current) {
     offBack?.()
     offBack = undefined
     backTitle = undefined
@@ -611,51 +556,11 @@ async function back() {
 }
 
 function watchBack() {
-  const title = managerOpen ? tr('标签管理', 'Manage tags') : tr('笔记详情', 'Note details')
+  const title = tr('笔记详情', 'Note details')
   if (offBack && backTitle === title) return
   offBack?.()
   backTitle = title
-  offBack = nt.ui.onBack(() => { offBack = undefined; backTitle = undefined; routeBack() }, { title })
-}
-
-async function openManager(at: HTMLElement) {
-  if (busy || !await flush()) return
-  managerReturn = at
-  managerOpen = true
-  tagsPage.scrollTop = 0
-  tagManager.open()
-  render()
-  enter(tagsPage, wide.matches ? 6 : 16)
-}
-
-function routeBack() {
-  if (managerOpen) {
-    void (async () => {
-      if (await tagManager.back()) {
-        // Back closes an inline editor first; listen again for leaving the page.
-        if (managerOpen && !offBack) watchBack()
-        return
-      }
-      await leaveManager()
-    })()
-  } else void back()
-}
-
-async function leaveManager() {
-  if (busy) return
-  busy = true
-  try {
-    if (!await tagManager.close()) return
-    managerOpen = false
-    render()
-    results.scrollTop = listScroll
-    if (wide.matches && book.saved.size) {
-      enter(byId('library'), -12)
-      enter(byId('detail'), -12)
-    } else enter(byId(book.saved.size ? 'library' : 'start'), -12)
-    if (managerReturn?.isConnected) managerReturn.focus({ preventScroll: true })
-    managerReturn = undefined
-  } finally { busy = false }
+  offBack = nt.ui.onBack(() => { offBack = undefined; backTitle = undefined; void back() }, { title })
 }
 
 async function removeNote(note: Note, discard: boolean) {
@@ -702,8 +607,7 @@ async function removeNote(note: Note, discard: boolean) {
 }
 
 const actionIcons: Record<string, string> = {
-  copy: 'copy', star: 'star', discard: 'undo-2', delete: 'trash-2', capacity: 'info', export: 'download',
-  tags: 'tag',
+  copy: 'copy', star: 'star', discard: 'undo-2', delete: 'trash-2',
 }
 
 // nt.ui.choose only accepts plain labels, so it cannot mark the destructive item.
@@ -805,30 +709,6 @@ async function actions(id: string, at: HTMLElement) {
   finally { at.removeAttribute('data-menu'); menuOpen = false }
 }
 
-async function libraryActions(at: HTMLElement) {
-  if (menuOpen || busy) return
-  menuOpen = true
-  at.toggleAttribute('data-menu', true)
-  try {
-    const action = await chooseAction([
-      { value: 'tags', label: tr('标签管理', 'Manage tags') },
-      { value: 'capacity', label: tr('容量估算', 'Storage estimate') },
-      { value: 'export', label: tr('导出全部笔记', 'Export all notes') },
-    ], at)
-    if (action === 'tags') {
-      await openManager(at)
-    } else if (action === 'capacity') {
-      updateCapacityInfo()
-      capacityInfo.hidden = false
-    } else if (action === 'export') {
-      await prepareExport()
-    }
-  } finally {
-    at.removeAttribute('data-menu')
-    menuOpen = false
-  }
-}
-
 async function refresh() {
   if (tagsOpen) return
   try {
@@ -840,7 +720,6 @@ async function refresh() {
     }
     if (!ready) { ready = true; translate() }
     announceCapacity()
-    if (managerOpen) tagManager.sync(book.catalog)
   } catch {
     if (ready) void nt.ui.toast(tr('刷新笔记失败', 'Could not refresh notes'))
   }
@@ -861,7 +740,6 @@ byId('clearQuery').onclick = () => {
 byId('first').onclick = () => void (ready ? openNote() : refresh())
 byId('add').onclick = () => void openNote()
 byId('more').onclick = () => { if (book.current) void actions(book.current.id, byId('more')) }
-for (const at of [libraryMore, byId('emptyMore')]) at.onclick = () => void libraryActions(at)
 star.onclick = () => { if (book.current) change({ starred: !book.current.starred }) }
 byId('retry').onclick = flush
 byId('capacityClose').onclick = () => { capacityInfo.hidden = true }
@@ -913,7 +791,7 @@ document.addEventListener('click', e => {
   const fromField = pressedInField
   pressedInField = false
   if (!editing || menuOpen || fromField || !(e.target instanceof Element)) return
-  if (e.target.closest('#editor, #title, #noteTags, #tagFilters, #star, #more, #problem, #add, nt-row, #libraryMore, #capacityInfo')) return
+  if (e.target.closest('#editor, #title, #noteTags, #tagFilters, #star, #more, #problem, #add, nt-row, #capacityInfo')) return
   void finishEditing()
 }, true)
 document.addEventListener('keydown', e => {
@@ -921,6 +799,8 @@ document.addEventListener('keydown', e => {
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); void flush() }
 })
 function saveOnLeave() { if (book.dirty && !busy) void flush() }
+// The host opens Settings in a separate frame, without hiding this document.
+window.addEventListener('blur', saveOnLeave)
 window.addEventListener('pagehide', saveOnLeave)
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) saveOnLeave()
@@ -932,7 +812,7 @@ nt.on('context', () => {
 })
 nt.on('data', () => {
   clearTimeout(refreshTimer)
-  refreshTimer = window.setTimeout(refresh, 1500)
+  refreshTimer = window.setTimeout(refresh, 250)
 })
 translate()
 void refresh()
