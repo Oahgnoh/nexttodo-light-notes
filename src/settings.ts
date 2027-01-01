@@ -39,7 +39,6 @@ async function refresh() {
 exportAll.onclick = async () => {
   exporting = exportAll.disabled = true
   try {
-    if (!await manager.flush()) return
     await nt.ui.dialog('export', { title: tr('导出全部笔记', 'Export all notes') })
   } catch {
     await nt.ui.toast(tr('无法打开导出窗口，请稍后重试。', 'Could not open export. Try again.'))

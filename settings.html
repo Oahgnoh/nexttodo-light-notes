@@ -19,13 +19,16 @@
       </div>
       <section id="tagManager" aria-labelledby="tagHeading" hidden>
         <h2 id="tagHeading"></h2>
-        <div class="tags-compose">
-          <nt-icon name="plus" size="17" aria-hidden="true"></nt-icon>
-          <input id="newTagName" type="text" maxlength="32" autocomplete="off" spellcheck="false" />
-          <button id="createTag" type="button" disabled></button>
-        </div>
+        <label class="tags-search" hidden>
+          <nt-icon name="search" size="18" aria-hidden="true"></nt-icon>
+          <input id="tagSearch" type="search" autocomplete="off" spellcheck="false" />
+        </label>
         <p id="tagError" class="tags-alert" role="alert" hidden></p>
-        <section id="tagList" class="tags-list"></section>
+        <div id="tagList"></div>
+        <div class="tags-list tags-actions">
+          <button class="tags-row" id="createTag" type="button"><nt-icon name="plus" size="20" aria-hidden="true"></nt-icon><span></span></button>
+          <button class="tags-row" id="createGroup" type="button"><nt-icon name="plus" size="20" aria-hidden="true"></nt-icon><span></span></button>
+        </div>
       </section>
     </main>
     <script type="module" src="/src/settings.ts"></script>

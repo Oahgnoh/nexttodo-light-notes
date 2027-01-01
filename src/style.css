@@ -50,10 +50,14 @@ input::placeholder { color: var(--nt-text-variant); opacity: .82; }
 #tagFilters .tag-pill[aria-pressed="true"] {
   box-shadow: 0 0 0 1px var(--nt-surface), 0 0 0 3px var(--nt-text);
 }
-#tagFilters .tag-pill:focus-visible { outline: 2px solid currentColor; outline-offset: -3px; }
+#tagFilters .tag-pill:focus-visible { outline: 1px solid currentColor; outline-offset: -1px; }
 #noteTags { margin: 3px 0 7px; }
 #noteTags:not([hidden]) + .meta { margin-top: 0; }
 .row-tags { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; padding: 0 0 5px; margin: 0 0 0 var(--lead); }
+@media (pointer: coarse) {
+  .row-tags { row-gap: 6px; }
+  #noteTags { margin-top: 7px; }
+}
 nt-button, button { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
 #results { --divider: var(--nt-separator-inset); --lead: 0px; --star-size: 15px; --gap: 8px; }
 #stars { --lead: calc(var(--star-size) + var(--gap)); }

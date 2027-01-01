@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="zh">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>标签</title>
+    <link rel="stylesheet" href="/src/tags.css" />
+    <link rel="stylesheet" href="/src/manager.css" />
+  </head>
+  <body>
+    <main id="tagEditor">
+      <div id="tagForm" role="form" hidden>
+        <div class="tags-list">
+          <label class="tags-row"><span id="nameLabel"></span><input id="tagName" autocomplete="off" spellcheck="false" /></label>
+          <label class="tags-row" id="groupField" hidden><span id="groupLabel"></span><select id="tagGroup"></select></label>
+        </div>
+        <section id="colorField" hidden>
+          <h2><span id="colorLabel"></span><span class="tag-pill" id="tagSample"><span class="tag-name"></span></span></h2>
+          <div class="tags-colors" role="group" aria-labelledby="colorLabel"></div>
+          <div id="customField" hidden>
+            <input type="color" id="customPicker" />
+            <input type="text" id="customHex" maxlength="7" autocapitalize="off" spellcheck="false" autocomplete="off" placeholder="#RRGGBB" />
+          </div>
+        </section>
+        <section id="groupMembers" hidden><h2 id="membersLabel"></h2><div class="tags-list"></div></section>
+        <div class="tags-list"><button type="button" id="deleteTag" class="tags-row" hidden></button></div>
+        <footer><button type="button" id="cancelTag"></button><button type="button" id="saveTag"></button></footer>
+      </div>
+      <p id="tagError" class="tags-alert" role="alert" hidden></p>
+    </main>
+    <script type="module" src="/src/tag-editor.ts"></script>
+  </body>
+</html>

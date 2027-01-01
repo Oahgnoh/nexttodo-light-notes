@@ -1,28 +1,22 @@
-/* Colour presets from the host, with its chart and status tokens as fallbacks. */
-[data-color="blue"] { --tag: var(--nt-color-blue, var(--nt-chart-1)); }
-[data-color="teal"] { --tag: var(--nt-color-teal, var(--nt-chart-2)); }
-[data-color="green"] { --tag: var(--nt-color-green, var(--nt-success)); }
-[data-color="orange"] { --tag: var(--nt-color-orange, var(--nt-warn)); }
-[data-color="red"] { --tag: var(--nt-color-red, var(--nt-error)); }
-[data-color="purple"] { --tag: var(--nt-color-purple, var(--nt-chart-4)); }
-[data-color="pink"] { --tag: var(--nt-color-pink, var(--nt-chart-5)); }
-[data-color="gray"] { --tag: var(--nt-color-gray, var(--nt-text-variant)); }
-
-/* Use the same white lettering on every swatch, with the theme's light ink on older WebViews. */
-:root { --tag-height: 22px; --tag-dark: var(--nt-text); --tag-ink: var(--nt-surface); }
-:root[data-nt-scheme="dark"] { --tag-dark: var(--nt-surface); --tag-ink: var(--nt-text); }
-@supports (color: contrast-color(red)) {
-  [data-color] { --tag-ink: contrast-color(var(--tag-dark)); }
-}
+/* Match NextTodo's task metadata badges. Paint the tint below, never over, the text. */
+:root { --tag-height: 18px; }
+[data-color] { --tag: var(--tag-light, var(--nt-text-variant)); }
+:root[data-nt-scheme="dark"] [data-color] { --tag: var(--tag-dark, var(--nt-text-variant)); }
+.tag-dot { flex: none; width: 12px; height: 12px; margin: 0 6px; border-radius: 50%; background: var(--tag); }
+.tag-dot[data-color="default"] { background: none; box-shadow: inset 0 0 0 1.5px var(--nt-outline); }
 .tag-field { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; min-width: 0; }
 .tag-name, .tag-new { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tag-pill, .tag-add {
-  display: inline-flex; gap: 6px; align-items: center; justify-content: center; flex: 0 1 auto; min-width: 0; max-width: 100%;
-  min-height: var(--tag-height); padding: 0 6px; border: 0; border-radius: 6px; color: var(--nt-text);
-  background: transparent; font: inherit; font-size: 12px; font-weight: 500; line-height: 1.25;
+  display: inline-flex; gap: 3px; align-items: center; justify-content: center; flex: 0 1 auto; min-width: 0; max-width: 100%;
+  min-height: var(--tag-height); padding: 0 6px; border: 0; border-radius: 5px; vertical-align: 1px;
+  background: none; font: inherit; font-size: 12px; font-weight: 500; line-height: 1;
   -webkit-tap-highlight-color: transparent; touch-action: manipulation;
 }
-.tag-pill { background: var(--tag); color: var(--tag-ink); }
+.tag-pill { position: relative; isolation: isolate; color: var(--tag); }
+.tag-pill::before {
+  content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: currentColor; opacity: .14;
+}
+.tag-pill[data-color="default"]::before { background: var(--nt-surface-high); opacity: 1; }
 .tag-field .tag-name { max-width: min(180px, 34vw); }
 .tag-pill-edit { gap: 0; padding-inline-end: 0; }
 .tag-remove {
@@ -33,7 +27,7 @@
   -webkit-tap-highlight-color: transparent; touch-action: manipulation;
 }
 .tag-remove nt-icon { display: inline-flex; pointer-events: none; }
-.tag-add { color: var(--nt-text-variant); min-width: 30px; padding-inline: 8px; }
+.tag-add { color: var(--nt-text-variant); min-width: 30px; gap: 5px; padding-inline: 8px; font-size: 13px; }
 .tag-add nt-icon { color: inherit; }
 .tag-add-label { color: var(--nt-text-variant); }
 button.tag-pill:active { transform: scale(.97); }
@@ -73,6 +67,7 @@ button.tag-pill:active { transform: scale(.97); }
   font: inherit; font-size: 15px; font-weight: 500; line-height: 1.35;
 }
 .tag-picker-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tag-picker-group { padding: 8px 10px 4px; color: var(--nt-text-variant); font-size: 13px; overflow-wrap: anywhere; }
 .tag-picker-check { flex: none; margin-inline-start: auto; color: var(--nt-primary); }
 .tag-picker-create { color: var(--nt-primary); }
 .tag-picker-create > nt-icon { flex: none; }
@@ -91,8 +86,8 @@ button.tag-pill:active { transform: scale(.97); }
 }
 @media (pointer: coarse) {
   /* Extend touch targets into the gaps without enlarging the coloured labels. */
-  button.tag-pill, .tag-remove, .tag-add { position: relative; }
-  button.tag-pill::after, .tag-remove::after, .tag-add::after { content: ''; position: absolute; inset: -2px 0; }
-  .tag-field { row-gap: 10px; }
-  .tag-field button::after { inset-block: -5px; }
+  .tag-remove, .tag-add { position: relative; }
+  button.tag-pill::after, .tag-remove::after, .tag-add::after { content: ''; position: absolute; inset: -3px 0; }
+  .tag-field { row-gap: 14px; }
+  .tag-field button::after { inset-block: -7px; }
 }

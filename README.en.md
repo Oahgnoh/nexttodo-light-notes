@@ -17,13 +17,13 @@ Tap the settings gear at the top right of Light Notes:
 
 - **Storage estimate** shows the space used by saved data and the percentage of the limit.
 - **Export all notes** lets you save a ZIP or copy merged Markdown.
-- **Manage tags** is already expanded. Add a tag or tap an existing tag to rename it (tap ✓ or press Enter to save), change its color or delete it. Deletion asks for confirmation and never deletes notes.
+- **Manage tags** shows each tag’s color, name and note count. Choose **New tag** or tap a tag to set its name, group and color. Press Enter or use the save button. Search appears above 12 tags. Choose **New group** to group tags. Deleting a group ungroups its tags. Deleting a tag requires confirmation. Neither action deletes notes.
 
 ## FAQ
 
-**How do tags work?** While editing or using Quick note, choose **＋** below the title to open a small tag window. Tap a tag to add or remove it, or type a name and press Enter to create and attach it with an automatic color. The window closes after that single action; choose **＋** again to add another tag. The × removes a tag from this note only. Remember to choose **Save** in Quick note. Tags are separate from Markdown; typing `#work` does not create a tag.
+**How do tags work?** While editing or using Quick note, choose **＋** below the title to open the grouped tag picker. Tap a tag to add or remove it, or type a name and press Enter to create and attach it. The window closes after that single action; choose **＋** again to add another tag. The × removes a tag from this note only. Remember to choose **Save** in Quick note. Tags are separate from Markdown; typing `#work` does not create a tag.
 
-Tags use the exact color of the chosen swatch. Each note in the list shows all its tags, wrapping to additional lines as needed. Tap a tag in the list or scroll the filter bar below search to filter by a tag or **Untagged**. An outline marks the active filter; hover over a filter to see the note count. In the reading view, tap the title, text or a tag to edit in place. On your phone, the top-left back label reads **Note details** after opening a note.
+Tags use the colored text and tinted backgrounds of NextTodo task labels. Choose the default, one of 14 system colors or a custom color. Each note in the list shows all its tags, wrapping to additional lines as needed. Tap a tag in the list or scroll the filter bar below search to filter by a tag or **Untagged**. An outline marks the active filter; hover over a filter to see the note count. In the reading view, tap the title, text or a tag to edit in place. On your phone, the top-left back label reads **Note details** after opening a note.
 
 **Are tags included in exports?** Organizing tags changes neither the note’s edit time nor its copied Markdown. ZIP backups include tag IDs in each note’s metadata comment and the tag library, including unused tags, in `tags.json`. Merged Markdown includes the library in a trailing comment. Existing notes need no conversion. Avoid editing the tag library on multiple devices at once.
 

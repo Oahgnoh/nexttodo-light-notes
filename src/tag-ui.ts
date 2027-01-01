@@ -1,12 +1,32 @@
-import { colors, nameKey, nameLimit, type Catalog, type Tag } from './tags'
+import { groupedTags, isCustomColor, nameKey, nameLimit, tagName, type Catalog, type Color, type Tag } from './tags'
 
 const tr = (zh: string, en: string) => nt.context.language === 'zh' ? zh : en
-export const colorLabel = (color: typeof colors[number]) => {
-  const names: Record<typeof colors[number], [string, string]> = {
-    blue: ['蓝色', 'Blue'], teal: ['青色', 'Teal'], green: ['绿色', 'Green'], orange: ['橙色', 'Orange'],
-    red: ['红色', 'Red'], purple: ['紫色', 'Purple'], pink: ['粉色', 'Pink'], gray: ['灰色', 'Gray'],
+// NextTodo supplies both schemes for presets via CSS. Custom RGB colours need the
+// same linear-light contrast bounds as folder icons (2.2 on light, 3 on dark).
+export function paintTag(node: HTMLElement, color: Color) {
+  node.dataset.color = color
+  if (!isCustomColor(color)) {
+    const token = color === 'default' ? 'var(--nt-text-variant)' : `var(--nt-color-${color})`
+    node.style.setProperty('--tag-light', token)
+    node.style.setProperty('--tag-dark', token)
+    return
   }
-  return tr(...names[color])
+  const rgb = [1, 3, 5].map(i => parseInt(color.slice(i, i + 2), 16) / 255)
+    .map(v => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4)
+  const y = .2126 * rgb[0] + .7152 * rgb[1] + .0722 * rgb[2]
+  function tone(target: number, end: 0 | 1) {
+    const amount = (target - y) / (end - y)
+    const channels = rgb.map(c => {
+      const v = c + (end - c) * amount
+      const encoded = v <= .0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - .055
+      return (end ? Math.ceil : Math.floor)(encoded * 255)
+    })
+    return `rgb(${channels.join(',')})`
+  }
+  const max = 1.05 / 2.2 - .05
+  const min = .14308653364610913 // 3:1 against NextTodo's dark group surface
+  node.style.setProperty('--tag-light', y > max ? tone(max, 0) : color)
+  node.style.setProperty('--tag-dark', y < min ? tone(min, 1) : color)
 }
 
 function el<K extends keyof HTMLElementTagNameMap>(kind: K, cls: string, text = '') {
@@ -23,7 +43,7 @@ function button(cls: string, text: string, action: () => void) {
   return b
 }
 
-function icon(name: string, size: number) {
+export function icon(name: string, size: number) {
   const node = document.createElement('nt-icon')
   node.setAttribute('name', name)
   node.setAttribute('size', String(size))
@@ -32,9 +52,9 @@ function icon(name: string, size: number) {
 }
 
 /** A non-interactive label for use inside a larger button or with a remove control. */
-export function tagBadge(tag: Tag) {
+function tagBadge(tag: Tag) {
   const badge = el('span', 'tag-pill')
-  badge.dataset.color = tag.color
+  paintTag(badge, tag.color)
   badge.title = tag.name
   badge.append(el('span', 'tag-name', tag.name))
   return badge
@@ -54,7 +74,7 @@ export function tagPill(tag: Tag, action: () => void, remove = false) {
     return token
   }
   const b = button('tag-pill', '', action)
-  b.dataset.color = tag.color
+  paintTag(b, tag.color)
   b.dataset.tag = tag.id
   b.title = tr(`标签「${tag.name}」`, `Tag “${tag.name}”`)
   b.append(el('span', 'tag-name', tag.name))
@@ -82,7 +102,6 @@ export type TagPickerOptions = {
   catalog: Catalog
   selected: string[]
   at: HTMLElement
-  counts?: Map<string, number>
   save: (expected: Catalog, next: Catalog) => Promise<void>
   onSelect: (ids: string[]) => void
 }
@@ -120,12 +139,6 @@ export async function tagPicker(options: TagPickerOptions) {
   feedback.setAttribute('role', 'alert')
   popup.append(field, list, feedback)
 
-  const sorted = () => catalog.items.slice().sort((a, b) =>
-    (options.counts?.get(b.id) ?? 0) - (options.counts?.get(a.id) ?? 0) || a.name.localeCompare(b.name))
-  const matches = () => {
-    const key = nameKey(query)
-    return sorted().filter(t => !key || nameKey(t.name).includes(key))
-  }
   const exact = () => catalog.items.find(t => nameKey(t.name) === nameKey(query))
 
   function setActive(index: number) {
@@ -140,8 +153,19 @@ export async function tagPicker(options: TagPickerOptions) {
 
   function draw() {
     rows = []
-    const items = matches()
-    for (const tag of items) {
+    const groups = groupedTags(catalog.items)
+    const entries: HTMLElement[] = []
+    const key = nameKey(query)
+    for (const [group, tags] of groups) {
+      if (!key && (group || groups.size > 1)) {
+        entries.push(el('div', 'tag-picker-group', group || tr('未分组', 'Ungrouped')))
+      }
+      for (const tag of tags) {
+        if (key && !nameKey(tag.name).includes(key)) continue
+        entries.push(option(tag))
+      }
+    }
+    function option(tag: Tag) {
       const row = button('tag-picker-option', '', () => toggle(tag))
       row.id = `tagPickerOption-${rows.length}`
       row.dataset.tag = tag.id
@@ -155,6 +179,7 @@ export async function tagPicker(options: TagPickerOptions) {
       check.toggleAttribute('hidden', !on)
       row.append(check)
       rows.push(row)
+      return row
     }
     const text = query.trim()
     if (text && !exact()) {
@@ -165,9 +190,10 @@ export async function tagPicker(options: TagPickerOptions) {
       create.tabIndex = -1
       create.append(icon('plus', 16), el('span', 'tag-picker-name', tr(`创建 “${text}”`, `Create “${text}”`)))
       rows.push(create)
+      entries.push(create)
     }
     if (!rows.length) list.replaceChildren(el('p', 'tag-picker-empty', tr('还没有标签，输入名称即可创建。', 'No tags yet. Type a name to create one.')))
-    else list.replaceChildren(...rows)
+    else list.replaceChildren(...entries)
     list.scrollTop = 0
     setActive(-1)
   }
@@ -186,7 +212,7 @@ export async function tagPicker(options: TagPickerOptions) {
     if (!text) return
     const same = catalog.items.find(t => nameKey(t.name) === nameKey(text))
     if (same) { toggle(same); return }
-    const tag: Tag = { id: nt.id(), name: text, color: colors[catalog.items.length % colors.length] }
+    const tag: Tag = { id: nt.id(), name: text, color: 'default' }
     const next = { ...catalog, items: [...catalog.items, tag] }
     saving = true
     feedback.textContent = ''
@@ -214,7 +240,7 @@ export async function tagPicker(options: TagPickerOptions) {
   }
 
   search.oninput = () => {
-    query = search.value
+    query = tagName(search.value)
     feedback.textContent = ''
     draw()
   }

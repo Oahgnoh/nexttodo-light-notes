@@ -1,15 +1,22 @@
 import type { Nt } from '@nexttodo/plugin'
 
 export const catalogKey = 'tags'
-export const colors = ['blue', 'teal', 'green', 'orange', 'red', 'purple', 'pink', 'gray'] as const
-export type Color = typeof colors[number]
-export type Tag = { id: string; name: string; color: Color }
+export const colors = ['red', 'orange', 'amber', 'yellow', 'lime', 'green', 'teal', 'cyan', 'blue', 'indigo', 'purple', 'pink', 'brown', 'gray'] as const
+export type Preset = typeof colors[number]
+export type Color = Preset | 'default' | `#${string}`
+export type Tag = { id: string; name: string; color: Color; group?: string }
+export function isCustomColor(value: unknown): value is `#${string}` {
+  return typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value)
+}
+const validColors = new Set<string>(['default', ...colors])
 // A missing tag may simply be late arriving from another device. Only an explicit
 // deletion authorizes removing the ID from a note on its next normal write.
 export type Catalog = { items: Tag[]; removed: string[] }
 export const emptyCatalog = (): Catalog => ({ items: [], removed: [] })
 export const nameKey = (name: string) => name.trim().normalize('NFC').toLowerCase()
 export const nameLimit = 32
+export const tagName = (text: string) => text.trim().replace(/^#/, '').trim()
+export const tagTitle = (name: string) => name.startsWith('#') ? name : '#' + name
 export type Tagged = { tagIds?: string[] }
 
 export function validIds(ids: unknown): ids is string[] {
@@ -25,7 +32,8 @@ export function parseCatalog(value: unknown): Catalog {
   for (const tag of c.items) {
     if (!tag || typeof tag.id !== 'string' || !tag.id || ids.has(tag.id) || typeof tag.name !== 'string'
         || !tag.name.trim() || tag.name.length > nameLimit || names.has(nameKey(tag.name))
-        || !colors.includes(tag.color)) throw new Error('invalid_tags')
+        || (tag.group !== undefined && (typeof tag.group !== 'string' || !tag.group.trim() || tag.group.length > nameLimit))
+        || (!validColors.has(tag.color) && !isCustomColor(tag.color))) throw new Error('invalid_tags')
     ids.add(tag.id)
     names.add(nameKey(tag.name))
   }
@@ -39,13 +47,37 @@ export function sameIds(a: string[] = [], b: string[] = []) {
 export function sameCatalog(a: Catalog, b: Catalog) {
   return sameIds(a.removed, b.removed) && a.items.length === b.items.length && a.items.every((tag, i) => {
     const other = b.items[i]
-    return tag.id === other.id && tag.name === other.name && tag.color === other.color
+    return tag.id === other.id && tag.name === other.name && tag.color === other.color && tag.group === other.group
   })
 }
 
 export function deleteTags(catalog: Catalog, ids: Set<string>): Catalog {
   const removed = catalog.items.filter(t => ids.has(t.id)).map(t => t.id)
   return { items: catalog.items.filter(t => !ids.has(t.id)), removed: [...catalog.removed, ...removed] }
+}
+
+// A group exists while it has members. Preserve tag IDs and the order within each group.
+export function groupedTags(items: Tag[]) {
+  const groups = new Map<string, Tag[]>()
+  const loose: Tag[] = []
+  for (const tag of items) {
+    if (!tag.group) { loose.push(tag); continue }
+    if (!groups.has(tag.group)) groups.set(tag.group, [])
+    groups.get(tag.group)!.push(tag)
+  }
+  if (loose.length) groups.set('', loose)
+  return groups
+}
+
+export function assignGroup(catalog: Catalog, ids: Set<string>, group: string): Catalog {
+  const items = catalog.items.map(tag => {
+    if (!ids.has(tag.id)) return tag
+    const next = { ...tag }
+    if (group) next.group = group
+    else delete next.group
+    return next
+  })
+  return { ...catalog, items }
 }
 
 export async function readCatalog(storage: Nt['storage']) {

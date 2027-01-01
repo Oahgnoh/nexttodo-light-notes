@@ -1,8 +1,8 @@
 import { Notebook, ordered, noteSummary, noteMarkdown, listDateKind, utf8Bytes, type CapacityLevel, type Note } from './notes'
 import { updateCapacityInfo } from './capacity'
 import { noteGestures } from './gestures'
-import { tagIndex, type Tag } from './tags'
-import { renderTags, tagPicker, tagPill } from './tag-ui'
+import { tagIndex, type Color, type Tag } from './tags'
+import { paintTag, renderTags, tagPicker, tagPill } from './tag-ui'
 
 const book = new Notebook(nt.storage)
 const byId = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T
@@ -149,10 +149,10 @@ function showFilters(index: ReturnType<typeof tagIndex>) {
   if (!index.sorted.length || (selectedTag && !index.byId.has(selectedTag))) selectedTag = undefined
   filters.hidden = !index.sorted.length
   const chips = new Map(Array.from(filters.querySelectorAll('button'), chip => [chip.dataset.tag, chip]))
-  const options = [
-    { id: undefined, name: tr('全部', 'All'), color: 'gray' },
+  const options: { id?: string; name: string; color: Color }[] = [
+    { id: undefined, name: tr('全部', 'All'), color: 'default' },
     ...index.sorted,
-    { id: '', name: tr('无标签', 'Untagged'), color: 'gray' },
+    { id: '', name: tr('无标签', 'Untagged'), color: 'default' },
   ]
   let reveal: Element | undefined
   for (const [i, { id, name, color }] of options.entries()) {
@@ -167,7 +167,7 @@ function showFilters(index: ReturnType<typeof tagIndex>) {
       chip.append(label)
       chip.addEventListener('click', () => filterBy(selectedTag === id ? undefined : id))
     }
-    chip.dataset.color = color
+    if (chip.dataset.color !== color) paintTag(chip, color)
     setText(chip.firstElementChild!, name)
     const count = id === undefined ? book.saved.size : index.counts.get(id)!
     chip.title = tr(`${name} · ${count} 篇笔记`, `${name} · ${count} ${count === 1 ? 'note' : 'notes'}`)
@@ -213,7 +213,6 @@ async function openTags(at: HTMLElement) {
   try {
     await tagPicker({
       catalog: book.catalog,
-      counts: tagIndex(book.catalog.items, book.saved.values()).counts,
       selected: current.tagIds ?? [],
       at,
       save: (expected, next) => book.updateCatalog(expected, next),
