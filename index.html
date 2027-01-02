@@ -21,8 +21,11 @@
           </div>
           <nt-button id="add"><nt-icon name="plus" size="18"></nt-icon><span id="new"></span></nt-button>
         </div>
-        <div id="tagFilters" class="filter-chips" role="group" hidden>
+        <div id="tagFilters" class="filter-chips tag-filter-bar" role="group" hidden>
           <button id="moreFilters" class="tag-pill tag-filter-more" type="button" data-color="default" aria-haspopup="dialog" aria-expanded="false" aria-controls="tagFilterMenu"><nt-icon name="chevron-down" size="18" aria-hidden="true"></nt-icon></button>
+        </div>
+        <div id="childFilters" class="filter-chips tag-filter-bar" role="group" hidden>
+          <button id="moreChildren" class="tag-pill tag-filter-more" type="button" data-color="default" aria-haspopup="dialog" aria-expanded="false" aria-controls="childFilterMenu"><nt-icon name="chevron-down" size="18" aria-hidden="true"></nt-icon></button>
         </div>
         <div id="results" class="scroll">
           <nt-card id="stars" hidden></nt-card>
@@ -60,6 +63,9 @@
     </main>
     <dialog id="tagFilterMenu" class="tag-filter-menu">
       <div id="filterOptions" class="tag-filter-options filter-chips"></div>
+    </dialog>
+    <dialog id="childFilterMenu" class="tag-filter-menu">
+      <div class="tag-filter-options filter-chips"></div>
     </dialog>
     <div id="capacityInfo" class="capacity-info" role="status" hidden>
       <div class="usage"></div>

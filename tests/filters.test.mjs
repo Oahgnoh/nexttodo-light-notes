@@ -60,6 +60,21 @@ test('selecting, clearing and refreshing never reorders the current visit; re-en
   assert.deepEqual(reopened.ids(['d', 'b', 'c']), ['c', '', 'b', 'd'])
 })
 
+test('a child choice promotes both levels on reentry without shuffling either row during use', async () => {
+  const stored = []
+  const order = new FilterOrder({ get: async () => [], set: async (_, ids) => stored.push(ids) })
+  await order.load()
+  const all = ['work', 'road', 'safety', 'water']
+  const initial = order.ids(all)
+  order.use('water', 'safety')
+  assert.deepEqual(stored, [['water', 'safety']])
+  assert.deepEqual(order.ids(all), initial)
+  order.enter()
+  assert.deepEqual(order.ids(all), ['water', 'safety', 'work', 'road', ''])
+  order.enter('road', 'safety')
+  assert.deepEqual(order.ids(all), ['road', 'safety', 'water', 'work', ''])
+})
+
 test('ignore stale and duplicate preferences, honor a linked tag on arrival', async () => {
   const order = new FilterOrder({ get: async () => ['old', 'b', null, 'b', 1, 'c'] })
   await order.load()

@@ -19,15 +19,17 @@ export class FilterOrder {
     } catch { /* A device preference must never block the notebook. */ }
   }
 
-  use(id: string) {
-    if (this.recent[0] === id) return
-    this.recent = [id, ...this.recent.filter(other => other !== id)].slice(0, historyLimit)
+  use(id: string, parentId?: string) {
+    if (this.recent[0] === id && (!parentId || this.recent[1] === parentId)) return
+    const path = parentId ? [id, parentId] : [id]
+    this.recent = [...path, ...this.recent.filter(other => !path.includes(other))].slice(0, historyLimit)
     void this.storage?.set(historyKey, this.recent).catch(() => {})
   }
 
-  enter(selected?: string) {
-    // A direct link to a tag should also be visible on arrival.
-    this.displayed = selected === undefined ? this.recent : [selected, ...this.recent]
+  enter(selected?: string, parentId?: string) {
+    // A direct link should be visible on arrival at both levels.
+    const path = selected === undefined ? [] : parentId ? [selected, parentId] : [selected]
+    this.displayed = [...path, ...this.recent]
   }
 
   ids(sorted: string[]) {

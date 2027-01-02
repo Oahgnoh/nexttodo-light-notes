@@ -44,9 +44,11 @@ input::placeholder { color: var(--nt-text-variant); opacity: .82; }
 :is(.row-tags, .filter-chips) .tag-name { max-width: min(112px, 30vw); }
 /* The bar and the dialog share the same buttons, including their hit areas. */
 .filter-chips { --filter-pad: 10px; display: flex; align-items: center; gap: 6px; }
-#tagFilters { flex: none; margin-inline: var(--inset); padding-block: 5px; overflow: clip; }
+.tag-filter-bar { flex: none; margin-inline: var(--inset); padding-block: 5px; overflow: clip; }
+#childFilters { padding-top: 3px; container-type: inline-size; }
+#childFilters .tag-name { max-width: min(100px, 25vw); max-width: min(100px, 50cqw - 48px); }
 /* Leave excess space before the chevron if the next tag is unusually long. */
-#moreFilters { margin-inline-start: auto; }
+.tag-filter-more { margin-inline-start: auto; }
 .filter-chips button.tag-pill {
   --accent: var(--tag);
   flex: none; min-width: calc(26px + 2 * var(--filter-pad)); min-height: 28px; padding-inline: var(--filter-pad); border-radius: 8px;
@@ -58,6 +60,8 @@ input::placeholder { color: var(--nt-text-variant); opacity: .82; }
 .filter-chips .tag-pill[data-color="default"] { --accent: var(--nt-primary); }
 .filter-chips .tag-pill::before { background: var(--tag); opacity: .14; }
 .filter-chips .tag-pill[data-color="default"]::before { opacity: .09; }
+.tag-filter-bar .tag-pill[data-path] { box-shadow: inset 0 -2px var(--tag); }
+.tag-filter-bar .tag-pill[data-path]::before { opacity: .22; }
 @media (hover: hover) {
   .filter-chips .tag-pill:not([aria-pressed="true"]):hover::before { opacity: .19; }
 }
@@ -81,6 +85,12 @@ input::placeholder { color: var(--nt-text-variant); opacity: .82; }
   flex-wrap: wrap; align-content: start; min-height: 0; padding-block: 3px; margin-block: -3px;
   overflow-y: auto; overscroll-behavior: contain; row-gap: 8px;
 }
+.tag-filter-branch {
+  flex: 0 0 100%; min-width: 0;
+  padding: 4px 0 4px 12px; border-inline-start: 2px solid var(--nt-outline-variant);
+}
+.tag-filter-children { display: flex; flex-wrap: wrap; gap: 8px 6px; padding: 8px 0 0 10px; }
+.tag-filter-branch > :first-child nt-icon { display: none; }
 @media (prefers-reduced-motion: no-preference) {
   .tag-filter-menu[open] { animation: tag-filter-in .16s ease-out; }
   @keyframes tag-filter-in { from { opacity: 0; transform: translateY(-4px) scale(.98); } }

@@ -1,4 +1,4 @@
-import { isCustomColor, nameKey, nameLimit, tagName, type Catalog, type Color, type Tag } from './tags'
+import { isCustomColor, nameKey, nameLimit, tagGroups, tagName, type Catalog, type Color, type Tag } from './tags'
 import { tones } from './color'
 
 const tr = (zh: string, en: string) => nt.context.language === 'zh' ? zh : en
@@ -101,6 +101,7 @@ export async function tagPicker(options: TagPickerOptions) {
   let saving = false
   let active = -1
   let rows: HTMLButtonElement[] = []
+  const collapsed = new Set<string>()
 
   const popup = el('dialog', 'tag-picker')
   popup.setAttribute('aria-label', tr('添加标签', 'Add tags'))
@@ -137,27 +138,55 @@ export async function tagPicker(options: TagPickerOptions) {
     else search.setAttribute('aria-activedescendant', rows[active].id)
   }
 
+  function option(tag: Tag) {
+    const row = button('tag-pill tag-picker-option', '', () => toggle(tag))
+    row.id = `tagPickerOption-${rows.length}`
+    row.dataset.tag = tag.id
+    row.setAttribute('role', 'option')
+    row.tabIndex = -1
+    const on = selected.includes(tag.id)
+    row.setAttribute('aria-selected', String(on))
+    paintTag(row, tag.color)
+    row.title = tag.name
+    row.append(el('span', 'tag-name', tag.name))
+    if (on) {
+      const cross = icon('x', 13)
+      cross.classList.add('tag-picker-remove')
+      row.append(cross)
+    }
+    rows.push(row)
+    return row
+  }
+
   function draw() {
     rows = []
-    const key = nameKey(query)
-    for (const tag of catalog.items) {
-      if (key && !nameKey(tag.name).includes(key)) continue
-      const row = button('tag-pill tag-picker-option', '', () => toggle(tag))
-      row.id = `tagPickerOption-${rows.length}`
-      row.dataset.tag = tag.id
-      row.setAttribute('role', 'option')
-      row.tabIndex = -1
-      const on = selected.includes(tag.id)
-      row.setAttribute('aria-selected', String(on))
-      paintTag(row, tag.color)
-      row.title = tag.name
-      row.append(el('span', 'tag-name', tag.name))
-      if (on) {
-        const cross = icon('x', 13)
-        cross.classList.add('tag-picker-remove')
-        row.append(cross)
+    const content = document.createDocumentFragment()
+    for (const { tag, children } of tagGroups(catalog.items, query)) {
+      const root = option(tag)
+      if (!children.length) { content.append(root); continue }
+      const group = el('div', 'tag-picker-group')
+      group.setAttribute('role', 'group')
+      group.setAttribute('aria-label', tag.name)
+      const expanded = !!query || !collapsed.has(tag.id)
+      const expand = button('tag-picker-expand', '', () => {
+        const scroll = list.scrollTop
+        if (expanded) collapsed.add(tag.id)
+        else collapsed.delete(tag.id)
+        draw()
+        list.scrollTop = scroll
+        search.focus({ preventScroll: true })
+      })
+      expand.append(icon(expanded ? 'chevron-down' : 'chevron-right', 16))
+      expand.setAttribute('aria-expanded', String(expanded))
+      expand.setAttribute('aria-label', tr(`「${tag.name}」的子标签`, `Subtags of ${tag.name}`))
+      expand.disabled = !!query
+      group.append(expand, root)
+      if (expanded) {
+        const sub = el('div', 'tag-picker-children')
+        sub.append(...children.map(option))
+        group.append(sub)
       }
-      rows.push(row)
+      content.append(group)
     }
     const text = query.trim()
     if (text && !exact()) {
@@ -168,11 +197,13 @@ export async function tagPicker(options: TagPickerOptions) {
       create.tabIndex = -1
       create.append(icon('plus', 14), el('span', 'tag-name', tr(`创建 “${text}”`, `Create “${text}”`)))
       rows.push(create)
+      content.append(create)
     }
-    if (!rows.length) list.replaceChildren(el('p', 'tag-picker-empty', tr('还没有标签，输入名称即可创建。', 'No tags yet. Type a name to create one.')))
-    else list.replaceChildren(...rows)
+    if (!rows.length) content.append(el('p', 'tag-picker-empty', tr('还没有标签，输入名称即可创建。', 'No tags yet. Type a name to create one.')))
+    list.replaceChildren(content)
     list.scrollTop = 0
     setActive(-1)
+    position()
   }
 
   function toggle(tag: Tag) {

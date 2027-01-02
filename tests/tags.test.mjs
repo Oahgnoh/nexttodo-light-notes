@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { Notebook, exportEntries, mergedExport, noteMarkdown, ordered, quickNote } from '../src/notes.ts'
-import { cleanTags, colors, deleteTags, emptyCatalog, parseCatalog, saveCatalog, tagIndex, tagName, withTags } from '../src/tags.ts'
+import { cleanTags, colors, deleteTags, emptyCatalog, parseCatalog, saveCatalog, tagGroups, tagIndex, tagName, withTags } from '../src/tags.ts'
 
 const work = { id: 't1', name: '工作', color: 'blue' }
 const idea = { id: 't2', name: 'Ideas', color: 'teal' }
@@ -58,6 +58,73 @@ test('counts use assigned IDs only; combine exact filters, untagged and text sea
   assert.deepEqual(results('', '#工作'), ['a', 'd'])
   assert.deepEqual(results(undefined, ''), ['c', 'a', 'd', 'b'])
   assert.deepEqual(results('t3', ''), [])
+})
+
+const safety = { id: 's', name: '安全', color: 'red' }
+const water = { id: 'w', name: '防溺水', color: 'blue', parentId: 's' }
+const road = { id: 'r', name: '交通安全', color: 'orange', parentId: 's' }
+const hierarchy = [water, work, safety, road]
+
+test('parent totals count distinct notes, children match exactly and inherited tags never become badges', () => {
+  const notes = [['s'], ['w'], ['r'], ['r', 'w'], ['w', 's', 'r'], ['t1'], ['missing'], []]
+    .map((ids, i) => withTags(quickNote(String(i), '标题', i % 2 ? '通知' : '活动', i), ids))
+  const index = tagIndex(hierarchy, notes)
+  const results = (id, q) => ordered(notes, q).filter(note => index.matches(note, id)).map(n => n.id)
+  assert.deepEqual(results('s'), ['4', '3', '2', '1', '0'])
+  assert.deepEqual(results('s', '通知'), ['3', '1'])
+  assert.deepEqual(results('w'), ['4', '3', '1'])
+  assert.deepEqual(results('r'), ['4', '3', '2'])
+  assert.deepEqual(results(''), ['7', '6'])
+  assert.deepEqual(index.visible(notes[3]), ['r', 'w'])
+  assert.deepEqual(notes[1].tagIds, ['w'])
+  for (const [id, count] of index.counts) assert.equal(count, results(id).length)
+})
+
+test('tag search finds a whole branch by parent and shows only matching children with their parent', () => {
+  assert.deepEqual(tagGroups(hierarchy), [{ tag: work, children: [] }, { tag: safety, children: [water, road] }])
+  assert.deepEqual(tagGroups(hierarchy, ' 安全 '), [{ tag: safety, children: [water, road] }])
+  assert.deepEqual(tagGroups(hierarchy, '防'), [{ tag: safety, children: [water] }])
+  assert.deepEqual(tagGroups(hierarchy, '其他'), [])
+})
+
+test('a parent must be a live root, regardless of catalog order', async () => {
+  assert.deepEqual(parseCatalog({ items: hierarchy, removed: [] }).items, hierarchy)
+  const { storage, writes } = await setup()
+  for (const parentId of ['gone', 'missing', '', null, 1, ['s'], 'r', 'w']) {
+    const invalid = { items: [safety, water, { ...road, parentId }], removed: ['gone'] }
+    assert.throws(() => parseCatalog(invalid), /invalid_tags/)
+    await assert.rejects(saveCatalog(storage, tags, invalid), /invalid_tags/)
+  }
+  assert.throws(() => parseCatalog({ items: [{ ...safety, parentId: 'w' }, water], removed: [] }), /invalid_tags/)
+  assert.deepEqual(writes, [])
+})
+
+test('reparenting changes historic results and backups without rewriting notes; stale dialogs detect moves', async () => {
+  const { book, storage, records, writes } = await setup()
+  const move = parentId => ({ items: [work, { ...idea, parentId }, spare], removed: [] })
+  const first = move('t1'), second = move('t3')
+  await book.updateCatalog(tags, first)
+  await book.updateCatalog(first, second)
+  await book.refresh()
+  assert.deepEqual(book.catalog, second)
+  assert.deepEqual(writes, ['tags', 'tags'])
+  assert.deepEqual(records.get('note:b'), tagged)
+  assert.equal(tagIndex(book.catalog.items, book.saved.values()).counts.get('t3'), 1)
+  const notes = await book.snapshot()
+  assert.deepEqual(JSON.parse(exportEntries(notes, book.catalog).at(-1).data), second.items)
+  assert.deepEqual(JSON.parse(mergedExport(notes, book.catalog).match(/light-notes-tags (.*?) -->/)[1]), second.items)
+  await assert.rejects(saveCatalog(storage, first, tags), /tag_conflict/)
+  records.set('tags', first)
+  await assert.rejects(book.snapshot(), /storage_changed/)
+})
+
+test('deleting a parent detaches surviving children; only explicitly deleted IDs are cleaned from notes', () => {
+  const original = { items: hierarchy, removed: ['old'] }
+  const next = deleteTags(original, new Set(['s', 'r']))
+  assert.deepEqual(parseCatalog(next), { items: [{ id: 'w', name: '防溺水', color: 'blue' }, work], removed: ['old', 's', 'r'] })
+  assert.deepEqual(cleanTags({ tagIds: ['w', 's', 'r'] }, next).tagIds, ['w'])
+  assert.equal(original.items[0].parentId, 's')
+  assert.deepEqual(deleteTags(original, new Set(['r'])).items, [water, work, safety])
 })
 
 test('rename, batch color and deletion only touch the catalog; clean confirmed deletions on later edits', async () => {

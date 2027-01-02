@@ -1,9 +1,10 @@
 import { Notebook, ordered, noteSummary, noteMarkdown, listDateKind, utf8Bytes, type CapacityLevel, type Note } from './notes'
 import { updateCapacityInfo } from './capacity'
 import { noteGestures } from './gestures'
-import { tagIndex, type Tag } from './tags'
+import { tagGroups, tagIndex, type Tag } from './tags'
 import { renderTags, tagPicker, tagPill } from './tag-ui'
-import { FilterOrder, filterLayout, minFilterPadding } from './filters'
+import { FilterOrder } from './filters'
+import { createFilterBar } from './filter-bar'
 
 const book = new Notebook(nt.storage)
 const byId = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T
@@ -22,10 +23,6 @@ const page = byId('page')
 const saveStatus = byId('status')
 const noText = byId('noText')
 const results = byId('results')
-const filters = byId('tagFilters')
-const moreFilters = byId<HTMLButtonElement>('moreFilters')
-const filterMenu = byId<HTMLDialogElement>('tagFilterMenu')
-const filterOptions = byId('filterOptions')
 const filterOrder = new FilterOrder(nt.device.storage)
 const initialOrder = filterOrder.load()
 const noteTags = byId('noteTags')
@@ -52,8 +49,6 @@ let listScroll = 0
 let menuOpen = false
 let tagsOpen = false
 let selectedTag: string | undefined
-let filterSignature = ''
-let filterChips: HTMLElement[] = []
 let startupItem = nt.context.item
 let smallDate: Intl.DateTimeFormat, clock: Intl.DateTimeFormat, fullDate: Intl.DateTimeFormat
 let capacityNotice: CapacityLevel = 'ok'
@@ -93,8 +88,6 @@ function translate() {
   query.placeholder = tr('搜索笔记', 'Search notes')
   query.setAttribute('aria-label', query.placeholder)
   label(byId('clearQuery'), tr('清空搜索', 'Clear search'))
-  filters.setAttribute('aria-label', tr('按标签筛选', 'Filter by tag'))
-  filterMenu.setAttribute('aria-label', tr('选择标签', 'Choose a tag'))
   title.placeholder = tr('标题（可选）', 'Title (optional)')
   title.setAttribute('aria-label', title.placeholder)
   editor.setAttribute('placeholder', tr('写点什么… 支持 Markdown', 'Start writing… Markdown supported'))
@@ -147,149 +140,39 @@ async function showRecovery(text: string) {
   } finally { await nt.storage.remove(key).catch(() => {}) }
 }
 
+function parentOf(id?: string) {
+  return id ? book.catalog.items.find(t => t.id === id)?.parentId : undefined
+}
+
 function filterBy(id?: string) {
-  if (id !== undefined) filterOrder.use(id)
+  if (id !== undefined) filterOrder.use(id, parentOf(id))
   selectedTag = id
   listScroll = 0
   if (!wide.matches && book.current) void back()
   else search()
 }
 
+const canFilter = () => !menuOpen && !tagsOpen && !busy
+const filterOpen = (open: boolean) => { menuOpen = open }
+const showRoots = createFilterBar(byId('tagFilters'), id => filterBy(id === selectedTag ? parentOf(id) : id), canFilter, filterOpen)
+const showChildren = createFilterBar(byId('childFilters'), id => filterBy(id === selectedTag ? parentOf(id) ?? id : id), canFilter, filterOpen)
+
 function showFilters(index: ReturnType<typeof tagIndex>) {
-  filters.hidden = !index.sorted.length
-  if (filters.hidden || (selectedTag && !index.byId.has(selectedTag))) selectedTag = undefined
-  if (filters.hidden) {
-    filterMenu.close()
-    return
-  }
-
-  const ids = filterOrder.ids(index.sorted.map(tag => tag.id))
+  const { byId, sorted, counts } = index
+  if (!sorted.length || (selectedTag && !byId.has(selectedTag))) selectedTag = undefined
+  const ids = filterOrder.ids(sorted.map(tag => tag.id))
   const untagged: Tag = { id: '', name: tr('无标签', 'Untagged'), color: 'default' }
-  const options = [
-    { id: undefined, name: tr('全部', 'All'), color: 'default' as const },
-    ...ids.map(id => id ? index.byId.get(id)! : untagged),
-  ]
-  // A selection or a search only changes the inset ring, never the order or focus.
-  const signature = JSON.stringify(options)
-  const changed = signature !== filterSignature
-  if (changed) {
-    filterSignature = signature
-    filterChips = options.map(({ id, name, color }) => {
-      const chip = tagPill({ id: id ?? '__all__', name, color }, () => {
-        filterMenu.close()
-        filterBy(selectedTag === id ? undefined : id)
-      })
-      chip.dataset.filterId = id ?? '__all__'
-      return chip
-    })
-    filters.replaceChildren(...filterChips, moreFilters)
-    filterOptions.replaceChildren()
-  }
-  for (const [i, { id, name }] of options.entries()) {
-    const chip = filterChips[i]
-    const count = id === undefined ? book.saved.size : index.counts.get(id)!
-    const text = tr(`${name} · ${count} 篇笔记`, `${name} · ${count} ${count === 1 ? 'note' : 'notes'}`)
-    if (chip.title !== text) label(chip, text)
-    const pressed = String(id === selectedTag)
-    if (chip.getAttribute('aria-pressed') !== pressed) chip.setAttribute('aria-pressed', pressed)
-  }
-  if (changed) fitFilters()
-  else updateFilterTrigger()
-}
-
-function updateFilterTrigger() {
-  const count = filterOptions.childElementCount
-  moreFilters.hidden = !count
-  if (!count) {
-    filterMenu.close()
-    return
-  }
-  // Indicate an active overflow filter without moving it into the bar.
-  const active = filterOptions.querySelector<HTMLButtonElement>('[aria-pressed="true"]')
-  moreFilters.toggleAttribute('data-active', !!active)
-  const text = tr(`更多标签，${count} 个`, `More tags, ${count}`)
-  label(moreFilters, active ? tr(`${text}，当前：${active.textContent}`, `${text}, selected: ${active.textContent}`) : text)
-}
-
-function fitFilters() {
-  if (!filters.clientWidth || !filterChips.length) {
-    filterMenu.close()
-    return
-  }
-  const focused = document.activeElement
-  const fromMenu = filterOptions.contains(focused)
-  // Measure at the same minimum width every time, independent of the previous fit.
-  while (filterOptions.firstChild) filters.insertBefore(filterOptions.firstChild, moreFilters)
-  moreFilters.hidden = false
-  filters.style.setProperty('--filter-pad', `${minFilterPadding}px`)
-  const { count, padding, gap } = filterLayout(filters.getBoundingClientRect().width,
-    filterChips.map(chip => chip.getBoundingClientRect().width), moreFilters.getBoundingClientRect().width)
-  filters.style.setProperty('--filter-pad', `${padding}px`)
-  filters.style.columnGap = `${gap}px`
-  filterOptions.append(...filterChips.slice(count))
-  updateFilterTrigger()
-  if (filterMenu.open) {
-    positionFilterMenu()
-    const target = focused instanceof HTMLButtonElement && filterOptions.contains(focused) ? focused : filterOptions.firstElementChild
-    if (target instanceof HTMLButtonElement) target.focus()
-  } else if (filterOptions.contains(focused)) moreFilters.focus({ preventScroll: true })
-  else if (fromMenu && focused instanceof HTMLButtonElement) focused.focus({ preventScroll: true })
-}
-new ResizeObserver(fitFilters).observe(filters)
-document.fonts.addEventListener('loadingdone', fitFilters)
-
-function positionFilterMenu() {
-  if (!filterMenu.open) return
-  const vv = window.visualViewport
-  const left = vv?.offsetLeft ?? 0
-  const top = vv?.offsetTop ?? 0
-  const width = vv?.width ?? innerWidth
-  const height = vv?.height ?? innerHeight
-  const r = moreFilters.getBoundingClientRect()
-  const spaceBelow = top + height - r.bottom - 14
-  const spaceAbove = r.top - top - 14
-  filterMenu.style.maxHeight = `${Math.min(440, height - 16, Math.max(120, spaceBelow, spaceAbove))}px`
-  const w = filterMenu.offsetWidth, h = filterMenu.offsetHeight
-  const below = h <= spaceBelow || spaceBelow >= spaceAbove
-  const x = Math.max(left + 8, Math.min(r.right - w, left + width - w - 8))
-  const y = Math.max(top + 8, Math.min(below ? r.bottom + 6 : r.top - h - 6, top + height - h - 8))
-  filterMenu.style.left = `${x}px`
-  filterMenu.style.top = `${y}px`
-  filterMenu.style.transformOrigin = `right ${below ? 'top' : 'bottom'}`
-}
-
-filterMenu.onkeydown = e => {
-  const buttons = Array.from(filterOptions.querySelectorAll('button'))
-  const i = buttons.indexOf(document.activeElement as HTMLButtonElement)
-  const last = buttons.length - 1
-  const next = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? (i + 1) % buttons.length
-    : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? (i + last) % buttons.length
-    : e.key === 'Home' ? 0 : e.key === 'End' ? last : -1
-  if (next < 0) return
-  e.preventDefault()
-  buttons[next].focus()
-}
-filterMenu.onclick = e => { if (e.target === filterMenu) filterMenu.close() }
-moreFilters.onclick = () => {
-  if (menuOpen || tagsOpen || busy || moreFilters.hidden) return
-  menuOpen = true
-  const off = nt.ui.onBack(() => filterMenu.close())
-  filterMenu.onclose = () => {
-    moreFilters.setAttribute('aria-expanded', 'false')
-    off()
-    window.removeEventListener('resize', positionFilterMenu)
-    window.visualViewport?.removeEventListener('resize', positionFilterMenu)
-    window.visualViewport?.removeEventListener('scroll', positionFilterMenu)
-    menuOpen = false
-    if (!moreFilters.hidden) moreFilters.focus({ preventScroll: true })
-  }
-  filterMenu.showModal()
-  positionFilterMenu()
-  moreFilters.setAttribute('aria-expanded', 'true')
-  window.addEventListener('resize', positionFilterMenu)
-  window.visualViewport?.addEventListener('resize', positionFilterMenu)
-  window.visualViewport?.addEventListener('scroll', positionFilterMenu)
-  filterOptions.querySelector<HTMLButtonElement>('[aria-pressed="true"]')?.focus()
+  const groups = tagGroups(ids.map(id => id ? byId.get(id)! : untagged))
+  const root = selectedTag ? byId.get(selectedTag)?.parentId ?? selectedTag : undefined
+  const branch = groups.find(g => g.tag.id === root && g.children.length)
+  showRoots(tr('按标签筛选', 'Filter by tag'), sorted.length ? [
+    { name: tr('全部', 'All'), color: 'default' },
+    ...groups.map(({ tag, children }) => ({ ...tag, children })),
+  ] : [], selectedTag, counts, book.saved.size)
+  showChildren(tr('按子标签筛选', 'Filter by subtag'), branch ? [
+    { ...branch.tag, name: tr(`全部${branch.tag.name}`, `All ${branch.tag.name}`) },
+    ...branch.children,
+  ] : [], selectedTag, counts, book.saved.size)
 }
 
 function displayNoteTags() {
@@ -371,7 +254,7 @@ function setMatch(el: HTMLElement, text: string, key: string) {
   el.replaceChildren(text.slice(0, at), hit, text.slice(at + key.length))
 }
 
-function updateRow(el: HTMLElement, n: Note, key: string, now: Date, tags: Tag[]) {
+function updateRow(el: HTMLElement, n: Note, key: string, now: Date, index: ReturnType<typeof tagIndex>) {
   el.toggleAttribute('chevron', !wide.matches)
   if (wide.matches && book.current?.id === n.id) el.setAttribute('aria-current', 'true')
   else el.removeAttribute('aria-current')
@@ -386,15 +269,21 @@ function updateRow(el: HTMLElement, n: Note, key: string, now: Date, tags: Tag[]
   setText(time, kind === 'yesterday' ? tr('昨天', 'Yesterday')
     : (kind === 'today' ? clock : kind === 'full' ? fullDate : smallDate).format(n.updated))
   const sub = el.querySelector<HTMLElement>('.snippet')!
+  const tags = index.visible(n).map(id => index.byId.get(id)!)
   sub.hidden = !summary
   el.toggleAttribute('data-compact', !summary && !tags.length)
   setMatch(sub, summary, key)
   const strip = el.querySelector<HTMLElement>('.row-tags')!
   strip.hidden = !tags.length
-  const signature = JSON.stringify([nt.context.language, tags])
+  const parents = tags.map(tag => tag.parentId && index.byId.get(tag.parentId)?.name)
+  const signature = JSON.stringify([nt.context.language, tags, parents])
   if (strip.dataset.signature !== signature) {
     strip.dataset.signature = signature
-    strip.replaceChildren(...tags.map(t => tagPill(t, () => filterBy(t.id))))
+    strip.replaceChildren(...tags.map((tag, i) => {
+      const pill = tagPill(tag, () => filterBy(tag.id))
+      if (parents[i]) label(pill, `${parents[i]} / ${tag.name}`)
+      return pill
+    }))
   }
 }
 
@@ -416,7 +305,7 @@ function list(followMove = false) {
     items.forEach((note, i) => {
       const el = rows.get(note.id) ?? newRow(note.id)
       rows.delete(note.id)
-      updateRow(el, note, key, now, index.visible(note).map(id => index.byId.get(id)!))
+      updateRow(el, note, key, now, index)
       if (group.children[i] !== el) {
         group.insertBefore(el, group.children.item(i))
         if (followMove && el.hasAttribute('aria-current')) moved = el
@@ -587,7 +476,7 @@ function render() {
     backTitle = undefined
   } else watchBack()
   if (!library.hidden) {
-    if (wasHidden) filterOrder.enter(selectedTag)
+    if (wasHidden) filterOrder.enter(selectedTag, parentOf(selectedTag))
     list()
   }
   showNote()
@@ -900,7 +789,7 @@ document.addEventListener('click', e => {
   const fromField = pressedInField
   pressedInField = false
   if (!editing || menuOpen || fromField || !(e.target instanceof Element)) return
-  if (e.target.closest('#editor, #title, #noteTags, #tagFilters, #star, #more, #problem, #add, nt-row, #capacityInfo')) return
+  if (e.target.closest('#editor, #title, #noteTags, .tag-filter-bar, #star, #more, #problem, #add, nt-row, #capacityInfo')) return
   void finishEditing()
 }, true)
 document.addEventListener('keydown', e => {
@@ -914,7 +803,7 @@ window.addEventListener('pagehide', saveOnLeave)
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) saveOnLeave()
   else {
-    if (!byId('library').hidden) filterOrder.enter(selectedTag)
+    if (!byId('library').hidden) filterOrder.enter(selectedTag, parentOf(selectedTag))
     void refresh()
   }
 })

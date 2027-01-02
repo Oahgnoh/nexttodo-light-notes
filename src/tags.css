@@ -62,6 +62,18 @@ button.tag-pill:active { transform: scale(.97); }
   min-height: 0; flex: 1 1 auto; overflow-y: auto; overscroll-behavior: contain;
   padding: 8px 2px 2px; border-top: .5px solid var(--nt-outline-variant);
 }
+.tag-picker-group, .tag-picker-children {
+  display: flex; flex-wrap: wrap; flex: 0 0 100%; min-width: 0; align-items: center; gap: 6px;
+}
+.tag-picker-children { padding: 0 0 2px 36px; }
+.tag-picker-children .tag-picker-option { max-width: 100%; }
+.tag-picker-expand {
+  display: grid; place-items: center; width: 30px; height: 32px; min-height: 0;
+  padding: 0; border-radius: 8px; color: var(--nt-text-variant); background: transparent;
+}
+.tag-picker-expand:focus-visible { outline: 2px solid var(--nt-primary); outline-offset: -2px; }
+.tag-picker-expand:enabled:is(:hover, :active) { background: var(--nt-press); }
+.tag-picker-group > .tag-picker-option { max-width: calc(100% - 36px); }
 .tag-picker-option {
   --accent: var(--tag); flex: none; min-width: calc(26px + 2 * var(--picker-pad));
   min-height: 28px; padding-inline: var(--picker-pad); border-radius: 8px;

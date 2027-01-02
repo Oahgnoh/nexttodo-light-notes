@@ -7,11 +7,12 @@ const tr = (zh: string, en: string) => nt.context.language === 'zh' ? zh : en
 const byId = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T
 const form = byId('tagForm')
 const input = byId<HTMLInputElement>('tagName')
+const parentTag = byId<HTMLSelectElement>('parentTag')
 const remove = byId<HTMLButtonElement>('deleteTag')
 const sample = byId('tagSample')
 const custom = byId('customField')
 const notice = byId('tagError')
-const args = (nt.context.args ?? {}) as { id?: string; name?: string }
+const args = (nt.context.args ?? {}) as { id?: string; name?: string; parentId?: string }
 const choices = ['default', ...colors, 'custom'] as const
 type Choice = typeof choices[number]
 const labels: Record<Choice, [string, string]> = {
@@ -36,6 +37,7 @@ function preset(key: Preset): Hex {
 const buttons = new Map<Choice, HTMLButtonElement>()
 const picker = colorPicker(custom, choose)
 let color: Color = 'default'
+let chosenColor = false
 
 function error(message: string) {
   notice.textContent = message
@@ -49,7 +51,8 @@ function swatch(button: HTMLElement, hex: Hex) {
   button.style.setProperty('--swatch', hex)
   button.style.setProperty('--tick', tones(hex).tick)
 }
-function choose(next: Color) {
+function choose(next: Color, manual = true) {
+  if (manual) chosenColor = true
   color = next
   const selected = isCustomColor(next) ? 'custom' : next
   const rainbow = buttons.get('custom')!
@@ -89,13 +92,16 @@ function palette() {
     list.append(button)
   }
   if (isCustomColor(color)) picker.start(color)
-  choose(color)
+  choose(color, false)
 }
 
 function translate() {
   document.documentElement.lang = nt.context.language
   byId('nameLabel').textContent = tr('名称', 'Name')
   input.placeholder = tr('输入标签名称', 'Enter a tag name')
+  byId('parentLabel').textContent = tr('父标签', 'Parent tag')
+  parentTag.options[0].textContent = tr('无父标签', 'No parent')
+  byId('parentHint').textContent = tr('已有子标签，不能再设置父标签。', 'A tag with subtags cannot have a parent.')
   byId('colorLabel').textContent = tr('颜色', 'Color')
   byId('cancelTag').textContent = tr('取消', 'Cancel')
   byId('saveTag').textContent = args.id ? tr('保存', 'Save') : tr('新建', 'Create')
@@ -111,14 +117,28 @@ function translate() {
 
 function init(catalog: Catalog) {
   const original = catalog.items.find(t => t.id === args.id)
-  if (args.id && !original) {
+  const roots = catalog.items.filter(t => !t.parentId && t !== original)
+  const parentId = original ? original.parentId : args.parentId
+  const parent = roots.find(t => t.id === parentId)
+  if ((args.id && !original) || (parentId && !parent)) {
     error(tr('标签已变更，请关闭后重新打开。', 'Tags changed. Close and reopen.'))
     return
   }
   input.maxLength = nameLimit
   input.value = (original?.name ?? args.name ?? '').slice(0, nameLimit)
   remove.hidden = !original
-  color = original?.color ?? 'default'
+  const childCount = original ? catalog.items.filter(t => t.parentId === original.id).length : 0
+  parentTag.disabled = childCount > 0
+  byId('parentHint').hidden = !childCount
+  if (!childCount) for (const tag of roots) parentTag.add(new Option(tag.name, tag.id))
+  parentTag.value = parentId ?? ''
+  color = original?.color ?? parent?.color ?? 'default'
+  parentTag.onchange = () => {
+    if (original || chosenColor) return
+    const inherited = roots.find(t => t.id === parentTag.value)?.color ?? 'default'
+    if (isCustomColor(inherited)) picker.start(inherited)
+    choose(inherited, false)
+  }
   palette()
   translate()
   nt.on('context', translate)
@@ -164,11 +184,13 @@ function init(catalog: Catalog) {
       return error(tr('该标签已存在。', 'This tag already exists.'))
     }
     const tag: Tag = { id: original?.id ?? nt.id(), name, color }
+    if (parentTag.value) tag.parentId = parentTag.value
     const items = original ? catalog.items.map(t => t === original ? tag : t) : [...catalog.items, tag]
     void commit({ ...catalog, items })
   }
   if (original) remove.onclick = async () => {
     const prompt = tr(`删除“${original.name}”？将从所有笔记移除此标签，不会删除笔记。`, `Remove “${original.name}” from all notes? Notes will not be deleted.`)
+      + (childCount ? tr(`现有的 ${childCount} 个子标签将保留并变为独立标签。`, ` The ${childCount} ${childCount === 1 ? 'subtag will become a top-level tag' : 'subtags will become top-level tags'}.`) : '')
     if (await nt.ui.confirm(prompt)) void commit(deleteTags(catalog, new Set([original.id])))
   }
 }

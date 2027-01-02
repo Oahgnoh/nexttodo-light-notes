@@ -4,7 +4,7 @@ export const catalogKey = 'tags'
 export const colors = ['red', 'orange', 'amber', 'yellow', 'lime', 'green', 'teal', 'cyan', 'blue', 'indigo', 'purple', 'pink', 'brown', 'gray'] as const
 export type Preset = typeof colors[number]
 export type Color = Preset | 'default' | `#${string}`
-export type Tag = { id: string; name: string; color: Color }
+export type Tag = { id: string; name: string; color: Color; parentId?: string }
 export function isCustomColor(value: unknown): value is `#${string}` {
   return typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value)
 }
@@ -35,9 +35,15 @@ export function parseCatalog(value: unknown): Catalog {
         || (!validColors.has(tag.color) && !isCustomColor(tag.color))) throw new Error('invalid_tags')
     ids.add(tag.id)
     names.add(nameKey(tag.name))
-    // Read v1.13 tags in catalog order without rewriting storage just to drop their groups.
-    items.push({ id: tag.id, name: tag.name, color: tag.color })
+    // Preserve catalog order and ignore the free-form groups from v1.13.
+    const item: Tag = { id: tag.id, name: tag.name, color: tag.color }
+    if (tag.parentId !== undefined) item.parentId = tag.parentId
+    items.push(item)
   }
+  // Parents can appear after their children. Only live roots are valid targets;
+  // this also rules out self-links, cycles and any third level.
+  const roots = new Set(items.filter(t => t.parentId === undefined).map(t => t.id))
+  if (items.some(t => t.parentId !== undefined && !roots.has(t.parentId))) throw new Error('invalid_tags')
   return { items, removed: c.removed }
 }
 
@@ -48,13 +54,19 @@ export function sameIds(a: string[] = [], b: string[] = []) {
 export function sameCatalog(a: Catalog, b: Catalog) {
   return sameIds(a.removed, b.removed) && a.items.length === b.items.length && a.items.every((tag, i) => {
     const other = b.items[i]
-    return tag.id === other.id && tag.name === other.name && tag.color === other.color
+    return tag.id === other.id && tag.name === other.name && tag.color === other.color && tag.parentId === other.parentId
   })
 }
 
 export function deleteTags(catalog: Catalog, ids: Set<string>): Catalog {
   const removed = catalog.items.filter(t => ids.has(t.id)).map(t => t.id)
-  return { items: catalog.items.filter(t => !ids.has(t.id)), removed: [...catalog.removed, ...removed] }
+  const items = catalog.items.filter(t => !ids.has(t.id)).map(tag => {
+    if (!tag.parentId || !ids.has(tag.parentId)) return tag
+    const child = { ...tag }
+    delete child.parentId
+    return child
+  })
+  return { items, removed: [...catalog.removed, ...removed] }
 }
 
 export async function readCatalog(storage: Nt['storage']) {
@@ -83,18 +95,45 @@ export function cleanTags<T extends Tagged>(note: T, catalog: Catalog) {
   return withTags(note, note.tagIds.filter(id => !removed.has(id)))
 }
 
+/** Preserve the order within each level. A child search keeps its parent for context. */
+export function tagGroups(tags: Tag[], query = '') {
+  const key = nameKey(query)
+  const groups = new Map<string, { tag: Tag; children: Tag[] }>()
+  for (const tag of tags) {
+    if (!tag.parentId) groups.set(tag.id, { tag, children: [] })
+  }
+  for (const tag of tags) {
+    if (tag.parentId) groups.get(tag.parentId)?.children.push(tag)
+  }
+  const result = [...groups.values()]
+  if (!key) return result
+  return result.filter(group => {
+    if (nameKey(group.tag.name).includes(key)) return true
+    group.children = group.children.filter(t => nameKey(t.name).includes(key))
+    return group.children.length > 0
+  })
+}
+
 export function tagIndex(tags: Tag[], notes: Iterable<Tagged>) {
   const byId = new Map(tags.map(tag => [tag.id, tag]))
   const counts = new Map(tags.map(tag => [tag.id, 0]))
   // undefined means all, the empty ID means no visible tags.
   counts.set('', 0)
+  // Inherited IDs exist only for filtering, never for rendering or saving a note.
   const visible = (note: Tagged) => (note.tagIds ?? []).filter(id => byId.has(id))
   for (const note of notes) {
-    const ids = visible(note)
-    if (!ids.length) ids.push('')
+    const ids = new Set<string>()
+    for (const id of visible(note)) {
+      ids.add(id)
+      const parent = byId.get(id)!.parentId
+      if (parent) ids.add(parent)
+    }
+    if (!ids.size) ids.add('')
     for (const id of ids) counts.set(id, counts.get(id)! + 1)
   }
   const sorted = tags.slice().sort((a, b) => counts.get(b.id)! - counts.get(a.id)! || a.name.localeCompare(b.name))
-  const matches = (note: Tagged, id?: string) => id === undefined || (id ? visible(note).includes(id) : !visible(note).length)
+  const matches = (note: Tagged, id?: string) => id === undefined || (id
+    ? visible(note).some(assigned => assigned === id || byId.get(assigned)!.parentId === id)
+    : !visible(note).length)
   return { byId, counts, sorted, visible, matches }
 }
