@@ -17,7 +17,7 @@ Tap the settings gear at the top right of Light Notes:
 
 - **Storage estimate** shows the space used by saved data and the percentage of the limit.
 - **Export all notes** lets you save a ZIP or copy merged Markdown.
-- **Manage tags** shows each tag’s color, plain name and note count. Search appears above 12 tags. Choose **New tag** or tap a tag to edit its name and color. Tap the rainbow swatch to open the color picker. Drag across the hue bar and color area or enter HEX or RGB values. Tap the swatch again to collapse the picker. Check the preview, then choose **Create** or **Save**, or press Enter in a text field. Deleting a tag requires confirmation and never deletes notes.
+- **Manage note tags** shows each tag’s color, plain name and note count. Note tags are only used in Light Notes. Search appears above 12 tags. Choose **New tag** or tap a tag to edit its name and color. Tap the rainbow swatch to open the color picker. Drag across the hue bar and color area or enter HEX or RGB values. Tap the swatch again to collapse the picker. Check the preview, then choose **Create** or **Save**, or press Enter in a text field. Deleting a tag requires confirmation and never deletes notes.
 
 ## FAQ
 

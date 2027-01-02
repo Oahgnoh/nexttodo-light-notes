@@ -73,7 +73,8 @@ export function createTagManager(book: Notebook, refresh: () => Promise<void>) {
   }
 
   function translate() {
-    byId('tagHeading').textContent = tr('标签管理', 'Manage tags')
+    byId('tagHeading').textContent = tr('笔记标签管理', 'Manage note tags')
+    byId('tagScope').textContent = tr('笔记标签仅用于轻记', 'Note tags are only used in Light Notes.')
     search.placeholder = tr('搜索标签', 'Search tags')
     search.setAttribute('aria-label', search.placeholder)
     byId('createTag').querySelector('span')!.textContent = tr('新建标签', 'New tag')
