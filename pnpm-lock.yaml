@@ -9,8 +9,8 @@ importers:
   .:
     devDependencies:
       '@nexttodo/plugin':
-        specifier: 1.10.0
-        version: 1.10.0(vite@8.3.5)
+        specifier: 1.13.0
+        version: 1.13.0(vite@8.3.5)
       typescript:
         specifier: 6.0.3
         version: 6.0.3
@@ -36,8 +36,8 @@ packages:
       '@emnapi/core': ^1.7.1 || 2.0.0-beta.2
       '@emnapi/runtime': ^1.7.1 || 2.0.0-beta.2
 
-  '@nexttodo/plugin@1.10.0':
-    resolution: {integrity: sha512-8GDRHPg1vguvireCKsZDzDznZhUswO7W3z4FEJwD0ej0dfHbNPjwUaqpaP7sGVLqDbo88lVFU3E7EV3rzareSA==}
+  '@nexttodo/plugin@1.13.0':
+    resolution: {integrity: sha512-ipJhVFZQDIO9PEv1r8uDDId6IbnwNQ6j7FlKDOftQmUalKgJzoVwB+ZKfMkjQ+WED658zdxR+HLDRCo0vL6bKQ==}
     engines: {node: '>=22.12'}
     hasBin: true
     peerDependencies:
@@ -350,7 +350,7 @@ snapshots:
       '@tybys/wasm-util': 0.10.5
     optional: true
 
-  '@nexttodo/plugin@1.10.0(vite@8.3.5)':
+  '@nexttodo/plugin@1.13.0(vite@8.3.5)':
     dependencies:
       vite: 8.3.5
 

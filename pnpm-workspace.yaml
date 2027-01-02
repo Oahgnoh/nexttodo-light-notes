@@ -1,2 +1,2 @@
 minimumReleaseAgeExclude:
-  - '@nexttodo/plugin@1.10.0'
+  - '@nexttodo/plugin@1.13.0'

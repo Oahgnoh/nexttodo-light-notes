@@ -3,7 +3,9 @@ import { catalogKey, cleanTags, emptyCatalog, parseCatalog, sameCatalog, sameIds
 
 export type Note = Tagged & { id: string; title: string; body: string; starred: boolean; updated: number }
 const prefix = 'note:'
-export const STORAGE_LIMIT = 1024 * 1024
+const KB = 1024
+const MB = KB * KB
+export const STORAGE_LIMIT = 5 * MB
 const encoder = new TextEncoder()
 
 export type CapacityLevel = 'ok' | 'warning' | 'critical'
@@ -12,7 +14,7 @@ export function utf8Bytes(text: string) {
   return encoder.encode(text).byteLength
 }
 
-// NextTodo PluginData::size: UTF-8 key + compact JSON, 1 << 20 bytes per plugin.
+// NextTodo PluginData::size: UTF-8 key + compact JSON.
 function entryBytes(key: string, value: unknown) {
   return utf8Bytes(key) + utf8Bytes(JSON.stringify(value))
 }
@@ -27,9 +29,15 @@ export function storageBytes(notes: Iterable<Note>) {
   return total
 }
 
-export function capacityLevel(bytes: number, limit = STORAGE_LIMIT): CapacityLevel {
-  if (bytes >= limit * .95) return 'critical'
-  if (bytes >= limit * .8) return 'warning'
+export function formatStorageBytes(bytes: number) {
+  if (bytes < KB) return `${bytes} B`
+  if (bytes < MB) return `${Math.floor(bytes * 10 / KB) / 10} KB`
+  return `${Math.floor(bytes * 100 / MB) / 100} MB`
+}
+
+export function capacityLevel(bytes: number): CapacityLevel {
+  if (bytes >= STORAGE_LIMIT * .95) return 'critical'
+  if (bytes >= STORAGE_LIMIT * .8) return 'warning'
   return 'ok'
 }
 

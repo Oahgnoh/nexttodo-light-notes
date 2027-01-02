@@ -2,6 +2,8 @@
 
 Organize Markdown notes, reading highlights and checklists with colored tags inside NextTodo. No image uploads, task access or extra permissions.
 
+Light Notes 1.20.0 and later require NextTodo v1.11.1643 or later (plugin API 1.13). If you sync, update NextTodo on all devices first, including your server if you self-host. Existing notes and tags need no migration.
+
 ## How to use
 
 1. Open Light Notes in the sidebar or under More on your phone. Choose New and start writing right away. The list uses your first line until you choose Add title and enter a title.
@@ -9,7 +11,7 @@ Organize Markdown notes, reading highlights and checklists with colored tags ins
 3. Star a note to keep it at the top. Search matches both titles and text. On your phone use the system back button or gesture to return to the list.
 4. Long-press or right-click a note to copy Markdown, star or unstar it, or delete it after confirmation. Discarding unsaved changes keeps the saved version.
 5. Once your edits are saved, tap the settings gear at the top right of Light Notes, choose Export all notes, then Save ZIP. Each Markdown file starts with a comment containing the original title, modification time (Unix milliseconds) and star. Check the destination after saving. If saving is unavailable, choose Copy merged Markdown and paste it elsewhere. For long backups, copy manually from the text box.
-6. Long-press the NextTodo app icon or right-click its tray or menu bar icon and choose **Quick note**. On Android you can also drag it to your home screen; on iPhone and iPad, NextTodo opens first. The icon menu is not available on HarmonyOS or the web. Start with the body and add a title if you like. Tap **Save** or press Ctrl/⌘ + Enter. The window closes after the note is saved; the shortcut does not autosave. If saving fails, the text stays in the window so you can retry or copy it. Requires NextTodo with plugin API 1.10 (v1.8.1491 or later); the bold, highlight and other formatting buttons require NextTodo v1.9.1528 or later.
+6. Long-press the NextTodo app icon or right-click its tray or menu bar icon and choose **Quick note**. On Android you can also drag it to your home screen; on iPhone and iPad, NextTodo opens first. The icon menu is not available on HarmonyOS or the web. Start with the body and add a title if you like. Tap **Save** or press Ctrl/⌘ + Enter. The window closes after the note is saved; the shortcut does not autosave. If saving fails, the text stays in the window so you can retry or copy it.
 
 ## Settings
 
@@ -35,4 +37,4 @@ Tap the down arrow at the far right of either row to see tags that didn’t fit.
 
 **Where are notes saved?** NextTodo saves notes in plugin storage. Saved appears briefly. If you see Unsaved, retry or copy your text before leaving. When account sync is enabled, notes sync with it. Avoid editing one note on multiple devices at once.
 
-**How much can I store?** Notes and tags share 1 MB (1,048,576 bytes). Storage estimate at the top of settings counts UTF-8 bytes of keys and JSON values last read or saved, excluding unsaved drafts. A brief notice appears at 80% and a backup warning at 95%. Markdown images display as alt text only. Back up important notes before uninstalling.
+**How much can I store?** Notes and tags share 5 MB (5,242,880 bytes). Storage estimate at the top of settings counts UTF-8 bytes of keys and JSON values last read or saved, excluding unsaved drafts. A brief notice appears at 4 MB (80%) and a backup warning at 4.75 MB (95%). Markdown images display as alt text only. Back up important notes before uninstalling.

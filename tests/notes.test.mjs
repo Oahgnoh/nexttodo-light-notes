@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { crc32 } from 'node:zlib'
-import { Notebook, ordered, snippet, noteSummary, listDateKind, utf8Bytes, noteStorageBytes, storageBytes, capacityLevel, STORAGE_LIMIT, exportEntries, mergedExport, zipEntries, quickNote } from '../src/notes.ts'
+import { Notebook, ordered, snippet, noteSummary, listDateKind, utf8Bytes, noteStorageBytes, storageBytes, capacityLevel, formatStorageBytes, STORAGE_LIMIT, exportEntries, mergedExport, zipEntries, quickNote } from '../src/notes.ts'
 
 const sample = (id, body = '') => ({ id, title: '', body, starred: false, updated: 1 })
 function fixture() {
@@ -215,16 +215,51 @@ test('delete removes the confirmed note and cannot overwrite a newer note', asyn
   assert.equal(records.has('note:a'), false)
 })
 
-test('capacity uses UTF-8 storage bytes and exact warning boundaries', () => {
+test('capacity uses UTF-8 storage bytes', () => {
   assert.equal(utf8Bytes('😀'), 4)
   const ascii = sample('a', 'a')
   const unicode = sample('中', '😀')
   assert.ok(noteStorageBytes(unicode) > noteStorageBytes(ascii))
   assert.equal(storageBytes([ascii, unicode]), noteStorageBytes(ascii) + noteStorageBytes(unicode))
-  assert.equal(capacityLevel(STORAGE_LIMIT * .8), 'warning')
-  assert.equal(capacityLevel(STORAGE_LIMIT * .95), 'critical')
-  assert.equal(capacityLevel(STORAGE_LIMIT * .8 - 1), 'ok')
-  assert.equal(capacityLevel(STORAGE_LIMIT * .95 - 1), 'warning')
+})
+
+test('5 MB quota: warn at 4 MB and request a backup at 4.75 MB, not a byte earlier', () => {
+  assert.equal(STORAGE_LIMIT, 5_242_880)
+  assert.equal(capacityLevel(1_048_576), 'ok')
+  assert.equal(capacityLevel(4_194_303), 'ok')
+  assert.equal(capacityLevel(4_194_304), 'warning')
+  assert.equal(capacityLevel(4_980_735), 'warning')
+  assert.equal(capacityLevel(4_980_736), 'critical')
+  assert.equal(capacityLevel(STORAGE_LIMIT), 'critical')
+})
+
+test('storage amounts switch units without rounding up to a warning or the limit', () => {
+  assert.equal(formatStorageBytes(0), '0 B')
+  assert.equal(formatStorageBytes(1023), '1023 B')
+  assert.equal(formatStorageBytes(1536), '1.5 KB')
+  assert.equal(formatStorageBytes(1_048_575), '1023.9 KB')
+  assert.equal(formatStorageBytes(1_048_576), '1 MB')
+  assert.equal(formatStorageBytes(4_194_303), '3.99 MB')
+  assert.equal(formatStorageBytes(4_980_736), '4.75 MB')
+  assert.equal(formatStorageBytes(STORAGE_LIMIT - 1), '4.99 MB')
+  assert.equal(formatStorageBytes(STORAGE_LIMIT), '5 MB')
+})
+
+test('saved notes can grow past 1 MB, reload and back up at the 5 MB boundary', async () => {
+  const { book, storage } = fixture()
+  book.current = sample('a', '旧笔记')
+  await book.save()
+  const next = sample('b', '😀')
+  const remaining = STORAGE_LIMIT - book.estimateBytes() - noteStorageBytes(next)
+  book.current = { ...next, body: next.body + 'x'.repeat(remaining) }
+  assert.equal(capacityLevel(book.estimateBytes()), 'ok')
+  await book.save()
+  const reloaded = new Notebook(storage)
+  await reloaded.refresh()
+  assert.equal(reloaded.estimateBytes(), 5_242_880)
+  assert.deepEqual(await reloaded.snapshot(), [book.saved.get('a'), book.saved.get('b')])
+  await reloaded.remove('b')
+  assert.equal(capacityLevel(reloaded.estimateBytes()), 'ok')
 })
 
 test('backup entries preserve metadata/body, sanitize names, and produce a readable ZIP', async () => {
@@ -301,18 +336,12 @@ test('failed readback after removal retains content without claiming verified de
 test('capacity measures escaped JSON and non-note keys, not characters or unsaved text', async () => {
   const { book, records } = fixture()
   assert.equal(book.estimateBytes(), 0)
-  assert.equal(STORAGE_LIMIT, 1 << 20)
   const n = sample('中文', '😀\n"\\'.repeat(20000))
   records.set('note:中文', n)
   records.set('other', '记')
   await book.refresh()
   book.change({ body: 'unsaved' })
   assert.equal(book.estimateBytes(), Buffer.byteLength('note:中文' + JSON.stringify(n) + 'other"记"'))
-  for (const [level, below, above] of [[.8, 'ok', 'warning'], [.95, 'warning', 'critical']]) {
-    const boundary = Math.ceil(STORAGE_LIMIT * level)
-    assert.equal(capacityLevel(boundary - 1), below)
-    assert.equal(capacityLevel(boundary), above)
-  }
 })
 
 test('backup requires complete matching reads and saved drafts, then recovers on retry', async () => {
