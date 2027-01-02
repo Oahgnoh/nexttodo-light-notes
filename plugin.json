@@ -2,7 +2,7 @@
   "name": { "zh": "轻记", "en": "Light Notes" },
   "description": { "zh": "随手写下 Markdown 笔记，用彩色标签分类，搜索、星标和勾选清单。", "en": "Organize Markdown notes with colored tags, search, stars and interactive checklists." },
   "author": { "name": "Oahgnoh" },
-  "version": "1.19.2",
+  "version": "1.19.3",
   "api": "1.10",
   "categories": ["tool"],
   "icon": "icon.svg",

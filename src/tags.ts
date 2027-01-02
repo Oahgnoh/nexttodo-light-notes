@@ -89,6 +89,14 @@ export function withTags<T extends Tagged>(note: T, ids: string[]): T {
   return next
 }
 
+export function visibleTags(tags: Tag[], ids: readonly string[] = []) {
+  const byId = new Map(tags.map(tag => [tag.id, tag]))
+  return ids.flatMap(id => {
+    const tag = byId.get(id)
+    return tag ? [tag] : []
+  })
+}
+
 export function cleanTags<T extends Tagged>(note: T, catalog: Catalog) {
   if (!note.tagIds || !catalog.removed.length) return note
   const removed = new Set(catalog.removed)
@@ -130,7 +138,7 @@ export function tagIndex(tags: Tag[], notes: Iterable<Tagged>) {
   // undefined means all, the empty ID means no visible tags.
   counts.set('', 0)
   // Inherited IDs exist only for filtering, never for rendering or saving a note.
-  const visible = (note: Tagged) => (note.tagIds ?? []).filter(id => byId.has(id))
+  const visible = (note: Tagged) => visibleTags(tags, note.tagIds).map(tag => tag.id)
   for (const note of notes) {
     const ids = new Set<string>()
     for (const id of visible(note)) {

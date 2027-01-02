@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { Notebook, exportEntries, mergedExport, noteMarkdown, ordered, quickNote } from '../src/notes.ts'
-import { cleanTags, colors, deleteTags, emptyCatalog, parseCatalog, saveCatalog, tagGroups, tagIndex, tagName, tagPickerSections, withTags } from '../src/tags.ts'
+import { cleanTags, colors, deleteTags, emptyCatalog, parseCatalog, saveCatalog, tagGroups, tagIndex, tagName, tagPickerSections, visibleTags, withTags } from '../src/tags.ts'
 
 const work = { id: 't1', name: '工作', color: 'blue' }
 const idea = { id: 't2', name: 'Ideas', color: 'teal' }
@@ -78,6 +78,14 @@ test('parent totals count distinct notes, children match exactly and inherited t
   assert.deepEqual(index.visible(notes[3]), ['r', 'w'])
   assert.deepEqual(notes[1].tagIds, ['w'])
   for (const [id, count] of index.counts) assert.equal(count, results(id).length)
+})
+
+test('selected tags keep their saved order when catalog order differs', () => {
+  const ordered = withTags(quickNote('order', '顺序', '内容', 1), ['r', 'w'])
+  assert.deepEqual(visibleTags(hierarchy, ['r', 'w', 'missing']), [road, water])
+  assert.deepEqual(visibleTags(hierarchy, ['w', 's', 'r']), [water, safety, road])
+  assert.deepEqual(visibleTags(hierarchy, []), [])
+  assert.deepEqual(tagIndex(hierarchy, [ordered]).visible(ordered), ['r', 'w'])
 })
 
 test('tag search finds a whole branch by parent and shows only matching children with their parent', () => {

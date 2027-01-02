@@ -1,4 +1,4 @@
-import { isCustomColor, nameKey, nameLimit, tagName, tagPickerSections, type Catalog, type Color, type Tag } from './tags'
+import { isCustomColor, nameKey, nameLimit, tagName, tagPickerSections, visibleTags, type Catalog, type Color, type Tag } from './tags'
 import { tones } from './color'
 
 const tr = (zh: string, en: string) => nt.context.language === 'zh' ? zh : en
@@ -93,11 +93,9 @@ export function tagPill(tag: Tag, action: () => void, remove = false) {
 }
 
 export function renderTags(container: HTMLElement, catalog: Catalog, ids: string[], click: (id: string) => void, add?: (at: HTMLElement) => void) {
-  const selected = new Set(ids)
   const names = new Map(catalog.items.map(tag => [tag.id, tag.name]))
   const pills: HTMLElement[] = []
-  for (const tag of catalog.items) {
-    if (!selected.has(tag.id)) continue
+  for (const tag of visibleTags(catalog.items, ids)) {
     const pill = tagPill(tag, () => click(tag.id), !!add)
     const parent = tag.parentId && names.get(tag.parentId)
     if (parent) pill.title = `${parent} / ${tag.name}`
