@@ -13,14 +13,15 @@ body { min-width: 0; color: var(--nt-text); background: var(--nt-surface); overf
   #quickTags button::after { inset-block: -7px; }
 }
 .field > span, .manual > span { color: var(--nt-text-variant); font-size: 13px; font-weight: 600; }
-.field input, .field textarea, .manual textarea {
+.field input, #quickBody, .manual textarea {
   width: 100%; max-width: 100%; min-width: 0; border: 1px solid var(--nt-outline-variant);
   border-radius: var(--nt-radius-small); background: var(--nt-surface-high); color: var(--nt-text); font: inherit;
 }
 .field input { min-height: 44px; height: 44px; padding-inline: 12px; }
-.field textarea { min-height: 144px; height: 30vh; max-height: 240px; padding: 10px 12px; resize: vertical; line-height: 1.6; }
-.field :is(input, textarea):focus { border-color: var(--nt-primary); }
-.field input::placeholder, .field textarea::placeholder { color: var(--nt-text-variant); opacity: .7; }
+/* Keep Save within reach as the native editor grows with its text. */
+#quickBody { max-height: clamp(154px, 36vh, 284px); overflow-y: auto; box-shadow: none; }
+.field input:focus, #quickBody:focus-within { border-color: var(--nt-primary); }
+.field input::placeholder { color: var(--nt-text-variant); opacity: .7; }
 .footer { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; min-width: 0; }
 #quickStatus { flex: 1 1 130px; min-width: 0; margin: 0; color: var(--nt-text-variant); font-size: 13px; overflow-wrap: anywhere; }
 #quickStatus[data-state="error"] { color: var(--nt-error); }
@@ -37,6 +38,6 @@ body { min-width: 0; color: var(--nt-text); background: var(--nt-surface); overf
 .manual { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .manual textarea { min-height: 92px; max-height: 190px; padding: 8px 10px; resize: vertical; font-size: 14px; }
 @media (prefers-reduced-motion: no-preference) {
-  .actions button, .field :is(input, textarea) { transition: color .16s ease, background-color .16s ease, border-color .16s ease, transform .12s ease; }
+  .actions button, .field input, #quickBody { transition: color .16s ease, background-color .16s ease, border-color .16s ease, transform .12s ease; }
   .actions button:not(:disabled):active { transform: scale(.96); }
 }

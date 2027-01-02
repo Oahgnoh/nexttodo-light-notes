@@ -1,5 +1,6 @@
 import { Notebook, ordered, noteSummary, noteMarkdown, listDateKind, utf8Bytes, type CapacityLevel, type Note } from './notes'
 import { updateCapacityInfo } from './capacity'
+import { canPreviewMarkdown, translateEditor, type NoteEditor } from './editor'
 import { noteGestures } from './gestures'
 import { tagGroups, tagIndex, type Tag } from './tags'
 import { renderTags, tagPicker, tagPill } from './tag-ui'
@@ -10,13 +11,10 @@ const book = new Notebook(nt.storage)
 const byId = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T
 const query = byId<HTMLInputElement>('query')
 const title = byId<HTMLInputElement>('title')
-const editor = byId<HTMLElement & { value: string }>('editor')
-// NextTodo 1.9.1528 adds the formatting buttons with API 1.11; older hosts have no nt.format.toggle.
-const canFormat = typeof (nt.format as { toggle?: unknown }).toggle === 'function'
-const allTools = 'check bullet number outdent indent bold mark strike italic underline'
-editor.setAttribute('tools', canFormat ? `${allTools} | undo done` : 'check bullet number outdent indent | undo done')
+const editor = byId<NoteEditor>('editor')
 const preview = byId('preview')
-const markdown = preview.querySelector('nt-markdown')!
+const markdown = preview.querySelector<HTMLElement>('nt-markdown')!
+const plainBody = byId('plainBody')
 const heading = byId('heading')
 const addTitle = byId('addTitle')
 const page = byId('page')
@@ -47,6 +45,7 @@ let offBack: (() => void) | undefined
 let backTitle: string | undefined
 let listScroll = 0
 let menuOpen = false
+let sidebarSwipe = false
 let tagsOpen = false
 let selectedTag: string | undefined
 let startupItem = nt.context.item
@@ -90,8 +89,7 @@ function translate() {
   label(byId('clearQuery'), tr('清空搜索', 'Clear search'))
   title.placeholder = tr('标题（可选）', 'Title (optional)')
   title.setAttribute('aria-label', title.placeholder)
-  editor.setAttribute('placeholder', tr('写点什么… 支持 Markdown', 'Start writing… Markdown supported'))
-  editor.setAttribute('aria-label', tr('正文', 'Note text'))
+  translateEditor(editor, 'note')
   heading.setAttribute('aria-description', tr('按回车编辑标题', 'Press Enter to edit the title'))
   preview.setAttribute('aria-label', tr('正文，按回车编辑', 'Note text, press Enter to edit'))
   label(byId('capacityClose'), tr('关闭容量提示', 'Close storage notice'))
@@ -152,10 +150,22 @@ function filterBy(id?: string) {
   else search()
 }
 
+function syncSidebarSwipe() {
+  const enabled = nt.context.layout === 'narrow' && !wide.matches && !book.current && !menuOpen
+  // The host replaces its touch listener each time, even on a storage echo.
+  if (enabled === sidebarSwipe) return
+  nt.ui.sidebarSwipe(enabled)
+  sidebarSwipe = enabled
+}
+
+function setMenuOpen(open: boolean) {
+  menuOpen = open
+  syncSidebarSwipe()
+}
+
 const canFilter = () => !menuOpen && !tagsOpen && !busy
-const filterOpen = (open: boolean) => { menuOpen = open }
-const showRoots = createFilterBar(byId('tagFilters'), id => filterBy(id === selectedTag ? parentOf(id) : id), canFilter, filterOpen)
-const showChildren = createFilterBar(byId('childFilters'), id => filterBy(id === selectedTag ? parentOf(id) ?? id : id), canFilter, filterOpen)
+const showRoots = createFilterBar(byId('tagFilters'), id => filterBy(id === selectedTag ? parentOf(id) : id), canFilter, setMenuOpen)
+const showChildren = createFilterBar(byId('childFilters'), id => filterBy(id === selectedTag ? parentOf(id) ?? id : id), canFilter, setMenuOpen)
 
 function showFilters(index: ReturnType<typeof tagIndex>) {
   const { byId, sorted, counts } = index
@@ -195,7 +205,8 @@ async function openTags(at: HTMLElement) {
     return
   }
   const current = book.current
-  tagsOpen = menuOpen = true
+  tagsOpen = true
+  setMenuOpen(true)
   try {
     await tagPicker({
       catalog: book.catalog,
@@ -209,7 +220,8 @@ async function openTags(at: HTMLElement) {
       },
     })
   } finally {
-    tagsOpen = menuOpen = false
+    tagsOpen = false
+    setMenuOpen(false)
     displayNoteTags()
     noteTags.querySelector<HTMLElement>('.tag-add')?.focus({ preventScroll: true })
     // Pick up storage events deferred while the picker owned the back stack.
@@ -336,6 +348,15 @@ function status(saved = false) {
   label(star, starLabel(n))
 }
 
+function showBody(text: string) {
+  const formatted = canPreviewMarkdown(text)
+  markdown.hidden = !formatted
+  plainBody.hidden = formatted
+  setText(plainBody, formatted ? '' : text)
+  if (!formatted || !text) markdown.removeAttribute('text')
+  else if (markdown.getAttribute('text') !== text) markdown.setAttribute('text', text)
+}
+
 function showNote() {
   const n = book.current
   if (!n) return
@@ -346,37 +367,17 @@ function showNote() {
   preview.hidden = editing || !n.body.trim()
   noText.hidden = editing || !preview.hidden
   if (editing) {
-    // Fit the toolbar before the first visible frame, not a resize callback later.
-    updateTools()
     if (title.value !== n.title) title.value = n.title
     // Reassigning the native editor resets its undo history and selection.
     if (editor.value !== n.body) editor.value = n.body
   } else {
     setText(heading, n.title.trim())
-    if (markdown.getAttribute('text') !== n.body) markdown.setAttribute('text', n.body)
+    showBody(n.body)
   }
   status()
 }
 
-// The native toolbar has 44px touch targets. Keep Done visible even on narrow phones.
 const finePointer = matchMedia('(pointer: fine)')
-function updateTools() {
-  const width = editor.clientWidth
-  if (!width) return
-  // Reserve the text button, gap and side padding before fitting the icons.
-  const slots = Math.floor((width - 82) / (finePointer.matches ? 32 : 44))
-  const left = slots >= 6 ? 'check bullet number outdent indent'
-    : slots >= 4 ? 'check bullet number' : slots >= 3 ? 'check bullet' : slots >= 2 ? 'check' : ''
-  // Keep the host's own order so familiar tools stay where users expect; the native row scrolls when narrow.
-  const tools = canFormat ? `${allTools} | undo done` : slots >= 1 ? `${left} | undo done` : '| done'
-  // Rebuild just the native tools when the host changes language, not its undo stack.
-  if (editor.getAttribute('tools') !== tools || editor.lang !== nt.context.language) {
-    editor.lang = nt.context.language
-    editor.setAttribute('tools', tools)
-  }
-}
-new ResizeObserver(updateTools).observe(editor)
-finePointer.addEventListener('change', updateTools)
 
 let displayedId: string | undefined
 let stopFollowing: (() => void) | undefined
@@ -466,9 +467,10 @@ function render() {
   const wasHidden = library.hidden
   library.hidden = empty || (!split && !!book.current)
   byId('detail').hidden = !book.current
+  syncSidebarSwipe()
   // The host renders Markdown asynchronously. Drop the previous article while
   // off screen so it cannot flash when the next note is opened on a phone.
-  if (!book.current) markdown.removeAttribute('text')
+  if (!book.current) showBody('')
   if (split || !book.current) {
     offBack?.()
     offBack = undefined
@@ -679,7 +681,7 @@ async function actions(id: string, at: HTMLElement) {
   if (fromList) choices.push({ value: 'star', label: starLabel(target) })
   if (book.dirty && id === book.current?.id) choices.push({ value: 'discard', label: tr('放弃未保存的修改', 'Discard unsaved changes') })
   if (book.saved.has(id)) choices.push({ value: 'delete', label: tr('删除笔记', 'Delete note') })
-  menuOpen = true
+  setMenuOpen(true)
   at.toggleAttribute('data-menu', true)
   try {
     const action = await chooseAction(choices, at)
@@ -702,7 +704,7 @@ async function actions(id: string, at: HTMLElement) {
       await removeNote(note, action === 'discard')
     }
   } catch { await nt.ui.toast(tr('操作失败，请重试', 'Action failed. Try again.')) }
-  finally { at.removeAttribute('data-menu'); menuOpen = false }
+  finally { at.removeAttribute('data-menu'); setMenuOpen(false) }
 }
 
 async function refresh() {
@@ -809,6 +811,7 @@ document.addEventListener('visibilitychange', () => {
 wide.addEventListener('change', render)
 nt.on('context', () => {
   if (nt.context.language !== document.documentElement.lang) { translate(); render() }
+  else syncSidebarSwipe()
 })
 nt.on('data', () => {
   clearTimeout(refreshTimer)

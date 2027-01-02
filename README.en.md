@@ -7,11 +7,11 @@ Light Notes 1.20.0 and later require NextTodo v1.11.1643 or later (plugin API 1.
 ## How to use
 
 1. Open Light Notes in the sidebar or under More on your phone. Choose New and start writing right away. The list uses your first line until you choose Add title and enter a title.
-2. Tap the title or text to edit in place. Use the toolbar for checklists, bullets and numbered lists, and for bold, highlight, strikethrough, italic and underline. Tap Done at the bottom right or tap outside to save and read. Check off items and open links without entering the editor.
-3. Star a note to keep it at the top. Search matches both titles and text. On your phone use the system back button or gesture to return to the list.
+2. Tap the title or text to edit in place. The body uses NextTodo’s description editor. Bold, highlights, strikethrough, underlines, headings, links and checked items show as you type, with markers like `**` dimmed. Use the toolbar for lists and text formatting. Swipe sideways for more tools. Tap Done or tap outside to return to reading, where you can check off items and open links.
+3. Star a note to keep it at the top. Search matches both titles and text. On your phone, swipe right on the list to open the NextTodo sidebar. This also works with search results, tag filters or an empty library. When reading or editing a note, use the system back button or gesture to return to the list.
 4. Long-press or right-click a note to copy Markdown, star or unstar it, or delete it after confirmation. Discarding unsaved changes keeps the saved version.
 5. Once your edits are saved, tap the settings gear at the top right of Light Notes, choose Export all notes, then Save ZIP. Each Markdown file starts with a comment containing the original title, modification time (Unix milliseconds) and star. Check the destination after saving. If saving is unavailable, choose Copy merged Markdown and paste it elsewhere. For long backups, copy manually from the text box.
-6. Long-press the NextTodo app icon or right-click its tray or menu bar icon and choose **Quick note**. On Android you can also drag it to your home screen; on iPhone and iPad, NextTodo opens first. The icon menu is not available on HarmonyOS or the web. Start with the body and add a title if you like. Tap **Save** or press Ctrl/⌘ + Enter. The window closes after the note is saved; the shortcut does not autosave. If saving fails, the text stays in the window so you can retry or copy it.
+6. Long-press the NextTodo app icon or right-click its tray or menu bar icon and choose **Quick note**. On Android you can also drag it to your home screen; on iPhone and iPad, NextTodo opens first. The icon menu is not available on HarmonyOS or the web. Quick note has the same live formatting and editing tools. The title is optional. Tap **Save** or press Ctrl/⌘ + Enter. The window closes after the note is saved; the shortcut does not autosave. If saving fails, the text stays in the window so you can retry or copy it.
 
 ## Settings
 
@@ -24,6 +24,8 @@ Tap the settings gear at the top right of Light Notes:
 - **Move or delete:** Tags have at most two levels. Change a tag’s parent to move it or choose **No parent** to make it independent. A tag with subtags cannot have a parent. Deleting a tag requires confirmation, keeps all notes and makes its subtags independent.
 
 ## FAQ
+
+**Why do long notes show raw Markdown?** NextTodo limits live formatting to 20,000 characters per note body. Some emoji count as two characters while editing. When the editor or reading view exceeds its formatting limit, it shows the full source instead. This limit does not truncate the Markdown you save, copy or export.
 
 **How do tags work?** While editing or using Quick note, choose **＋** below the title. The picker shows standalone tags first, followed by parents grouped with their subtags. Tap the arrow to expand or collapse a group. Searching for a parent also finds its subtags. Tap a tag to add or remove just that tag, not its parent or subtags. Type a new name and press Enter to create and attach a top-level tag. The window closes after that single action; choose **＋** again to add another tag. Selected tags sit side by side below the title and wrap only when needed. The × removes a tag from this note only. Remember to choose **Save** in Quick note. Tags are separate from Markdown; typing `#work` does not create a tag. Note details and list cards show tags in the order they were added. Removing and adding a tag moves it to the end, and both views use the same order.
 

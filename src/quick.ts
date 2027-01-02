@@ -1,10 +1,11 @@
 import { quickNote } from './notes'
+import { translateEditor, type NoteEditor } from './editor'
 import { emptyCatalog, readCatalog, saveCatalog, withTags } from './tags'
 import { renderTags, tagPicker } from './tag-ui'
 
 const byId = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T
 const title = byId<HTMLInputElement>('quickTitle')
-const body = byId<HTMLTextAreaElement>('quickBody')
+const body = byId<NoteEditor>('quickBody')
 const save = byId<HTMLButtonElement>('saveNote')
 const copy = byId<HTMLButtonElement>('copyNote')
 const manual = byId('manualCopy')
@@ -60,7 +61,7 @@ function translate() {
   setText(byId('bodyLabel'), tr('正文', 'Body'))
   setText(byId('manualLabel'), tr('无法自动复制，请从下方手动复制。', 'Automatic copy is unavailable. Copy the text below.'))
   title.placeholder = tr('可以留空', 'Optional')
-  body.placeholder = tr('写点什么… 支持 Markdown', 'Start writing… Markdown supported')
+  translateEditor(body, 'quick')
   displayTags()
   if (!failed && !saving && !closing) setText(status, '')
   updateButtons()
@@ -121,6 +122,7 @@ async function submit() {
   }
 }
 
+byId('bodyLabel').onclick = () => body.focus()
 save.addEventListener('click', () => void submit())
 title.addEventListener('input', () => {
   if (failed) { failed = false; status.removeAttribute('data-state'); setText(status, '') }

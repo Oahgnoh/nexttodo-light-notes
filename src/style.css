@@ -201,6 +201,7 @@ header { padding: 10px var(--nt-space) 14px; border-bottom: .5px solid var(--nt-
 @media (max-width: 374px) { #date { flex-basis: 100%; } }
 #heading, #preview, #preview nt-markdown { cursor: text; }
 #preview { padding: 14px var(--nt-space); overflow-x: auto; font-size: 15px; }
+#plainBody { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.65; user-select: text; -webkit-user-select: text; }
 #noText {
   display: block; width: 100%; padding: 14px var(--nt-space); text-align: left;
   background: none; color: var(--nt-text-variant); font: inherit; font-size: 15px; line-height: 1.65;
