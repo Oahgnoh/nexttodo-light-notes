@@ -33,10 +33,13 @@ button:focus-visible { outline: 2px solid var(--nt-primary); outline-offset: -2p
 .scroll { flex: 1; overflow: auto; overscroll-behavior: contain; padding: 2px 0 calc(2 * var(--nt-space)); }
 .search { position: relative; flex: 1; min-width: 0; }
 .search > nt-icon { position: absolute; top: 50%; left: 12px; transform: translateY(-50%); color: var(--nt-text-variant); pointer-events: none; }
-#query { width: 100%; min-height: 40px; padding-inline: 38px 40px; font-size: 14px; }
+#query {
+  appearance: none; width: 100%; min-height: 40px; padding-inline: 38px 40px;
+  border-radius: var(--nt-radius-button, 20px); font-size: 14px;
+}
 #query::-webkit-search-cancel-button { appearance: none; }
 #clearQuery { position: absolute; top: calc(50% - 20px); right: 0; }
-#query:placeholder-shown { padding-right: 8px; }
+#query:placeholder-shown { padding-right: 14px; }
 #query:placeholder-shown + #clearQuery { display: none; }
 input::placeholder { color: var(--nt-text-variant); opacity: .82; }
 #query:focus { border-color: var(--nt-primary); }
