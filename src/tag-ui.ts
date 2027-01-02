@@ -1,4 +1,4 @@
-import { isCustomColor, nameKey, nameLimit, noteTagSections, tagName, type Catalog, type Color, type Tag } from './tags'
+import { isCustomColor, nameKey, nameLimit, tagName, tagPickerSections, type Catalog, type Color, type Tag } from './tags'
 import { tones } from './color'
 
 const tr = (zh: string, en: string) => nt.context.language === 'zh' ? zh : en
@@ -94,24 +94,15 @@ export function tagPill(tag: Tag, action: () => void, remove = false) {
 
 export function renderTags(container: HTMLElement, catalog: Catalog, ids: string[], click: (id: string) => void, add?: (at: HTMLElement) => void) {
   const selected = new Set(ids)
-  const { independent, families } = noteTagSections(catalog.items)
-  const pill = (tag: Tag) => tagPill(tag, () => click(tag.id), !!add)
-  const singles = independent.filter(tag => selected.has(tag.id)).map(pill)
+  const names = new Map(catalog.items.map(tag => [tag.id, tag.name]))
   const pills: HTMLElement[] = []
-  for (const { tag, children } of families) {
-    if (selected.has(tag.id)) pills.push(pill(tag))
-    for (const child of children) {
-      if (!selected.has(child.id)) continue
-      const badge = pill(child)
-      badge.title = `${tag.name} / ${child.name}`
-      pills.push(badge)
-    }
+  for (const tag of catalog.items) {
+    if (!selected.has(tag.id)) continue
+    const pill = tagPill(tag, () => click(tag.id), !!add)
+    const parent = tag.parentId && names.get(tag.parentId)
+    if (parent) pill.title = `${parent} / ${tag.name}`
+    pills.push(pill)
   }
-  if (singles.length && pills.length) {
-    const top = el('div', 'tag-field-line')
-    top.append(...singles)
-    pills.unshift(top)
-  } else pills.unshift(...singles)
   if (add) {
     const label = tr('添加标签', 'Add tags')
     const b = button('tag-add', '', () => add(b))
@@ -321,7 +312,7 @@ export function tagPicker({ at, catalog, selected, save, onSelect }: TagPickerOp
   }
   function choices(query: string) {
     const content = document.createDocumentFragment()
-    const { independent, families } = noteTagSections(catalog.items, query)
+    const { independent, families } = tagPickerSections(catalog.items, query)
     content.append(...independent.map(option))
     for (const { tag, children } of families) {
       const root = option(tag)

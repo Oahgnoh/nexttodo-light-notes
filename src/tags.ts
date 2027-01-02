@@ -114,9 +114,7 @@ export function tagGroups(tags: Tag[], query = '') {
   })
 }
 
-/** Note surfaces partition the full catalog before looking at the current selection.
- * A parent is still part of a family when none of its children are on this note. */
-export function noteTagSections(tags: Tag[], query = '') {
+export function tagPickerSections(tags: Tag[], query = '') {
   const independent: Tag[] = []
   const families: { tag: Tag; children: Tag[] }[] = []
   for (const group of tagGroups(tags, query)) {
