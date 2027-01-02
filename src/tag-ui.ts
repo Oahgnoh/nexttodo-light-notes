@@ -1,4 +1,4 @@
-import { isCustomColor, nameKey, nameLimit, tagGroups, tagName, type Catalog, type Color, type Tag } from './tags'
+import { isCustomColor, nameKey, nameLimit, noteTagSections, tagName, type Catalog, type Color, type Tag } from './tags'
 import { tones } from './color'
 
 const tr = (zh: string, en: string) => nt.context.language === 'zh' ? zh : en
@@ -38,12 +38,37 @@ export function icon(name: string, size: number) {
 }
 
 /** A non-interactive label for use inside a larger button or with a remove control. */
-function tagBadge(tag: Tag) {
+export function tagBadge(tag: Tag) {
   const badge = el('span', 'tag-pill')
   paintTag(badge, tag.color)
   badge.title = tag.name
   badge.append(el('span', 'tag-name', tag.name))
   return badge
+}
+
+let branchId = 0
+/** Keep the subtree mounted so a second tap can reverse an in-flight transition. */
+export function tagDisclosure(tag: Tag, content: HTMLElement, collapsed: Set<string>, onToggle?: () => void) {
+  const panel = el('div', 'tag-disclosure')
+  panel.id = `tagBranch-${++branchId}`
+  const clip = el('div', 'tag-clip')
+  clip.append(content)
+  panel.append(clip)
+  const expand = button('tag-expand', '', () => {
+    if (collapsed.has(tag.id)) collapsed.delete(tag.id)
+    else collapsed.add(tag.id)
+    sync()
+    onToggle?.()
+  })
+  expand.append(icon('chevron-right', 16))
+  expand.setAttribute('aria-controls', panel.id)
+  expand.setAttribute('aria-label', tr(`「${tag.name}」的子标签`, `Subtags of ${tag.name}`))
+  function sync() {
+    panel.inert = collapsed.has(tag.id)
+    expand.setAttribute('aria-expanded', String(!panel.inert))
+  }
+  sync()
+  return { expand, panel }
 }
 
 export function tagPill(tag: Tag, action: () => void, remove = false) {
@@ -67,8 +92,26 @@ export function tagPill(tag: Tag, action: () => void, remove = false) {
   return b
 }
 
-export function renderTags(container: HTMLElement, tags: Tag[], click: (id: string) => void, add?: (at: HTMLElement) => void) {
-  const pills = tags.map(t => tagPill(t, () => click(t.id), !!add))
+export function renderTags(container: HTMLElement, catalog: Catalog, ids: string[], click: (id: string) => void, add?: (at: HTMLElement) => void) {
+  const selected = new Set(ids)
+  const { independent, families } = noteTagSections(catalog.items)
+  const pill = (tag: Tag) => tagPill(tag, () => click(tag.id), !!add)
+  const singles = independent.filter(tag => selected.has(tag.id)).map(pill)
+  const pills: HTMLElement[] = []
+  for (const { tag, children } of families) {
+    if (selected.has(tag.id)) pills.push(pill(tag))
+    for (const child of children) {
+      if (!selected.has(child.id)) continue
+      const badge = pill(child)
+      badge.title = `${tag.name} / ${child.name}`
+      pills.push(badge)
+    }
+  }
+  if (singles.length && pills.length) {
+    const top = el('div', 'tag-field-line')
+    top.append(...singles)
+    pills.unshift(top)
+  } else pills.unshift(...singles)
   if (add) {
     const label = tr('添加标签', 'Add tags')
     const b = button('tag-add', '', () => add(b))
@@ -77,7 +120,7 @@ export function renderTags(container: HTMLElement, tags: Tag[], click: (id: stri
     b.setAttribute('aria-expanded', 'false')
     b.title = label
     b.append(icon('plus', 15))
-    if (!tags.length) b.append(el('span', 'tag-add-label', label))
+    if (!pills.length) b.append(el('span', 'tag-add-label', label))
     pills.push(b)
   }
   container.hidden = !pills.length
@@ -92,23 +135,17 @@ export type TagPickerOptions = {
   onSelect: (ids: string[]) => void
 }
 
-/** A small menu anchored to the add button. Each choice is applied immediately;
- * creating a tag is one confirmed catalog write, never staged behind Done. */
-export async function tagPicker(options: TagPickerOptions) {
-  let catalog = options.catalog
-  let selected = [...new Set(options.selected)]
-  let query = ''
-  let saving = false
+/** Both menus share the same anchor, back handling, search and keyboard navigation. */
+function pickerMenu(at: HTMLElement, label: string, placeholder: string) {
   let active = -1
   let rows: HTMLButtonElement[] = []
-  const collapsed = new Set<string>()
 
   const popup = el('dialog', 'tag-picker')
-  popup.setAttribute('aria-label', tr('添加标签', 'Add tags'))
+  popup.setAttribute('aria-label', label)
   const field = el('div', 'tag-picker-field')
   const search = el('input', 'tag-picker-input')
   search.type = 'text'
-  search.placeholder = tr('搜索或添加标签…', 'Search or add a tag…')
+  search.placeholder = placeholder
   search.setAttribute('role', 'combobox')
   search.setAttribute('aria-label', search.placeholder)
   search.setAttribute('aria-autocomplete', 'list')
@@ -121,29 +158,155 @@ export async function tagPicker(options: TagPickerOptions) {
   const list = el('div', 'tag-picker-options')
   list.id = 'tagPickerOptions'
   list.setAttribute('role', 'listbox')
-  list.setAttribute('aria-multiselectable', 'true')
+  list.setAttribute('aria-label', label)
   const feedback = el('p', 'tag-picker-feedback')
   feedback.setAttribute('role', 'alert')
   popup.append(field, list, feedback)
 
-  const exact = () => catalog.items.find(t => nameKey(t.name) === nameKey(query))
-
   function setActive(index: number) {
+    rows[active]?.classList.remove('active')
     active = index
-    rows.forEach((row, i) => {
-      row.classList.toggle('active', i === active)
-      if (i === active) row.scrollIntoView({ block: 'nearest' })
-    })
-    if (active < 0) search.removeAttribute('aria-activedescendant')
-    else search.setAttribute('aria-activedescendant', rows[active].id)
+    if (active < 0) return search.removeAttribute('aria-activedescendant')
+    const row = rows[active]
+    row.classList.add('active')
+    row.scrollIntoView({ block: 'nearest' })
+    search.setAttribute('aria-activedescendant', row.id)
   }
 
+  function updateRows() {
+    setActive(-1)
+    rows = [...list.querySelectorAll<HTMLButtonElement>('[role="option"]')].filter(row => !row.closest('[inert]'))
+  }
+
+  const close = () => { if (!popup.inert) popup.close() }
+  function position() {
+    if (!popup.open) return
+    const vv = window.visualViewport
+    const left = vv?.offsetLeft ?? 0
+    const top = vv?.offsetTop ?? 0
+    const width = vv?.width ?? innerWidth
+    const height = vv?.height ?? innerHeight
+    const r = at.getBoundingClientRect()
+    popup.style.setProperty('--anchor-width', `${r.width}px`)
+    const spaceBelow = Math.max(0, top + height - 8 - (r.bottom + 4))
+    const spaceAbove = Math.max(0, r.top - 4 - (top + 8))
+    popup.style.maxHeight = `${Math.max(120, Math.min(360, height - 16, Math.max(spaceBelow, spaceAbove)))}px`
+    const w = popup.offsetWidth
+    const h = popup.offsetHeight
+    const below = spaceBelow >= spaceAbove
+    const x = Math.max(left + 8, Math.min(r.left, left + width - w - 8))
+    const y = Math.max(top + 8, Math.min(below ? r.bottom + 4 : r.top - h - 4, top + height - h - 8))
+    popup.style.left = `${x}px`
+    // Anchor the near edge even as a group expands or search results shrink.
+    popup.style.top = below ? `${y}px` : 'auto'
+    popup.style.bottom = below ? 'auto' : `${innerHeight - y - h}px`
+    popup.style.transformOrigin = `${r.left > x + w / 2 ? 'right' : 'left'} ${below ? 'top' : 'bottom'}`
+  }
+
+  popup.oncancel = e => { e.preventDefault(); close() }
+  popup.onclick = e => { if (e.target === popup) close() }
+  async function open(options: (query: string) => DocumentFragment, submit: (query: string) => void) {
+    function draw() {
+      feedback.textContent = ''
+      list.replaceChildren(options(tagName(search.value)))
+      list.querySelectorAll<HTMLButtonElement>('[role="option"]').forEach((row, i) => {
+        row.id = `tagPickerOption-${i}`
+        row.tabIndex = -1
+      })
+      list.scrollTop = 0
+      updateRows()
+    }
+    search.oninput = draw
+    search.onkeydown = e => {
+      if (e.isComposing || e.keyCode === 229) return
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault()
+        if (!rows.length) return
+        const step = e.key === 'ArrowDown' ? 1 : -1
+        setActive(active < 0 ? (step > 0 ? 0 : rows.length - 1) : (active + step + rows.length) % rows.length)
+      } else if (e.key === 'Enter') {
+        e.preventDefault()
+        const query = tagName(search.value)
+        if (active >= 0) rows[active].click()
+        else if (query) submit(query)
+      }
+    }
+    let off: (() => void) | undefined
+    draw()
+    document.body.append(popup)
+    try {
+      popup.showModal()
+      position()
+      at.setAttribute('aria-expanded', 'true')
+      window.addEventListener('resize', position)
+      window.visualViewport?.addEventListener('resize', position)
+      window.visualViewport?.addEventListener('scroll', position)
+      off = nt.ui.onBack?.(close)
+      await new Promise<void>(resolve => { popup.onclose = () => resolve() })
+    } finally {
+      at.setAttribute('aria-expanded', 'false')
+      off?.()
+      window.removeEventListener('resize', position)
+      window.visualViewport?.removeEventListener('resize', position)
+      window.visualViewport?.removeEventListener('scroll', position)
+      popup.remove()
+    }
+  }
+  return { popup, list, feedback, search, updateRows, open, close }
+}
+
+export function pickParent(at: HTMLButtonElement, roots: Tag[], select: (tag?: Tag) => void) {
+  const menu = pickerMenu(at, tr('选择父标签', 'Choose parent tag'), tr('搜索父标签…', 'Search parent tags…'))
+  menu.popup.classList.add('parent-picker')
+  // On phones leave room for the choices until the user taps Search.
+  menu.popup.autofocus = matchMedia('(pointer: coarse)').matches
+  function choose(tag?: Tag) {
+    select(tag)
+    menu.close()
+  }
+  function choices(query: string) {
+    const content = document.createDocumentFragment()
+    function add(tag?: Tag) {
+      const row = button('parent-option', '', () => choose(tag))
+      row.value = tag?.id ?? ''
+      row.title = tag?.name ?? tr('无父标签', 'No parent')
+      row.setAttribute('role', 'option')
+      row.setAttribute('aria-selected', String(row.value === at.value))
+      const dot = el('span', 'tag-dot')
+      paintTag(dot, tag?.color ?? 'default')
+      row.append(dot, el('span', 'tag-name', row.title))
+      if (row.value === at.value) row.append(icon('check', 17))
+      content.append(row)
+    }
+    const key = nameKey(query)
+    if (!key) add()
+    for (const tag of roots) if (nameKey(tag.name).includes(key)) add(tag)
+    if (!content.childElementCount) content.append(el('p', 'tag-picker-empty', tr('没有匹配的父标签', 'No matching parent tags')))
+    return content
+  }
+  return menu.open(choices, query => {
+    const exact = roots.find(tag => nameKey(tag.name) === nameKey(query))
+    if (exact) choose(exact)
+    else if (menu.list.childElementCount === 1) menu.list.querySelector('button')?.click()
+  })
+}
+
+/** Each choice is applied immediately; creating a tag is one confirmed catalog write. */
+export function tagPicker({ at, catalog, selected, save, onSelect }: TagPickerOptions) {
+  const menu = pickerMenu(at, tr('添加标签', 'Add tags'), tr('搜索或添加标签…', 'Search or add a tag…'))
+  const { popup, list, feedback, search } = menu
+  list.setAttribute('aria-multiselectable', 'true')
+  const collapsed = new Set<string>()
+  const exact = (text: string) => catalog.items.find(t => nameKey(t.name) === nameKey(text))
+  function toggle(tag: Tag) {
+    if (popup.inert) return
+    onSelect(selected.includes(tag.id) ? selected.filter(id => id !== tag.id) : [...selected, tag.id])
+    menu.close()
+  }
   function option(tag: Tag) {
     const row = button('tag-pill tag-picker-option', '', () => toggle(tag))
-    row.id = `tagPickerOption-${rows.length}`
     row.dataset.tag = tag.id
     row.setAttribute('role', 'option')
-    row.tabIndex = -1
     const on = selected.includes(tag.id)
     row.setAttribute('aria-selected', String(on))
     paintTag(row, tag.color)
@@ -154,165 +317,59 @@ export async function tagPicker(options: TagPickerOptions) {
       cross.classList.add('tag-picker-remove')
       row.append(cross)
     }
-    rows.push(row)
     return row
   }
-
-  function draw() {
-    rows = []
+  function choices(query: string) {
     const content = document.createDocumentFragment()
-    for (const { tag, children } of tagGroups(catalog.items, query)) {
+    const { independent, families } = noteTagSections(catalog.items, query)
+    content.append(...independent.map(option))
+    for (const { tag, children } of families) {
       const root = option(tag)
-      if (!children.length) { content.append(root); continue }
       const group = el('div', 'tag-picker-group')
+      paintTag(group, tag.color)
       group.setAttribute('role', 'group')
       group.setAttribute('aria-label', tag.name)
-      const expanded = !!query || !collapsed.has(tag.id)
-      const expand = button('tag-picker-expand', '', () => {
-        const scroll = list.scrollTop
-        if (expanded) collapsed.add(tag.id)
-        else collapsed.delete(tag.id)
-        draw()
-        list.scrollTop = scroll
+      const sub = el('div', 'tag-picker-children')
+      sub.append(...children.map(option))
+      const { expand, panel } = tagDisclosure(tag, sub, query ? new Set() : collapsed, () => {
+        menu.updateRows()
         search.focus({ preventScroll: true })
       })
-      expand.append(icon(expanded ? 'chevron-down' : 'chevron-right', 16))
-      expand.setAttribute('aria-expanded', String(expanded))
-      expand.setAttribute('aria-label', tr(`「${tag.name}」的子标签`, `Subtags of ${tag.name}`))
-      expand.disabled = !!query
-      group.append(expand, root)
-      if (expanded) {
-        const sub = el('div', 'tag-picker-children')
-        sub.append(...children.map(option))
-        group.append(sub)
-      }
+      group.append(expand, root, panel)
       content.append(group)
     }
-    const text = query.trim()
-    if (text && !exact()) {
-      const create = button('tag-pill tag-picker-option tag-picker-create', '', () => void createTag())
-      create.id = `tagPickerOption-${rows.length}`
+    if (query && !exact(query)) {
+      const create = button('tag-pill tag-picker-option tag-picker-create', '', () => void createTag(query))
       create.setAttribute('role', 'option')
       create.setAttribute('aria-selected', 'false')
-      create.tabIndex = -1
-      create.append(icon('plus', 14), el('span', 'tag-name', tr(`创建 “${text}”`, `Create “${text}”`)))
-      rows.push(create)
+      create.append(icon('plus', 14), el('span', 'tag-name', tr(`创建 “${query}”`, `Create “${query}”`)))
       content.append(create)
     }
-    if (!rows.length) content.append(el('p', 'tag-picker-empty', tr('还没有标签，输入名称即可创建。', 'No tags yet. Type a name to create one.')))
-    list.replaceChildren(content)
-    list.scrollTop = 0
-    setActive(-1)
-    position()
+    if (!content.childElementCount) content.append(el('p', 'tag-picker-empty', tr('还没有标签，输入名称即可创建。', 'No tags yet. Type a name to create one.')))
+    return content
   }
-
-  function toggle(tag: Tag) {
-    if (saving) return
-    selected = selected.includes(tag.id) ? selected.filter(id => id !== tag.id) : [...selected, tag.id]
-    feedback.textContent = ''
-    options.onSelect([...selected])
-    popup.close()
-  }
-
-  async function createTag() {
-    if (saving) return
-    const text = query.trim()
-    if (!text) return
-    const same = catalog.items.find(t => nameKey(t.name) === nameKey(text))
+  async function createTag(text: string) {
+    if (popup.inert) return
+    const same = exact(text)
     if (same) { toggle(same); return }
     const tag: Tag = { id: nt.id(), name: text, color: 'default' }
     const next = { ...catalog, items: [...catalog.items, tag] }
-    saving = true
     feedback.textContent = ''
     popup.setAttribute('aria-busy', 'true')
     popup.inert = true
     try {
-      await options.save(catalog, next)
-      catalog = next
-      selected = [...selected, tag.id]
+      await save(catalog, next)
     } catch (e) {
       feedback.textContent = e instanceof Error && e.message === 'tag_conflict'
         ? tr('标签已在别处更新，请关闭后重新打开。', 'Tags changed elsewhere. Close and reopen to refresh.')
         : tr('未能保存标签，请检查存储空间后重试。', 'Could not save the tag. Check storage and retry.')
+      return
+    } finally {
       popup.inert = false
       popup.removeAttribute('aria-busy')
-      saving = false
-      search.focus({ preventScroll: true })
-      return
+      if (feedback.textContent) search.focus({ preventScroll: true })
     }
-    popup.inert = false
-    popup.removeAttribute('aria-busy')
-    saving = false
-    options.onSelect([...selected])
-    popup.close()
+    toggle(tag)
   }
-
-  search.oninput = () => {
-    query = tagName(search.value)
-    feedback.textContent = ''
-    draw()
-  }
-  search.onkeydown = e => {
-    if (e.isComposing) return
-    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-      e.preventDefault()
-      if (!rows.length) return
-      const step = e.key === 'ArrowDown' ? 1 : -1
-      setActive(active < 0 ? (step > 0 ? 0 : rows.length - 1) : (active + step + rows.length) % rows.length)
-    } else if (e.key === 'Enter') {
-      e.preventDefault()
-      if (active >= 0 && rows[active]) { rows[active].click(); return }
-      const text = query.trim()
-      if (!text) return
-      const same = exact()
-      if (same) toggle(same)
-      else void createTag()
-    }
-  }
-
-  const close = () => { if (!saving) popup.close() }
-  const at = options.at
-  function position() {
-    if (!popup.open) return
-    const vv = window.visualViewport
-    const left = vv?.offsetLeft ?? 0
-    const top = vv?.offsetTop ?? 0
-    const width = vv?.width ?? innerWidth
-    const height = vv?.height ?? innerHeight
-    const r = at.getBoundingClientRect()
-    const spaceBelow = Math.max(0, top + height - 8 - (r.bottom + 4))
-    const spaceAbove = Math.max(0, r.top - 4 - (top + 8))
-    popup.style.maxHeight = `${Math.max(120, Math.min(360, height - 16, Math.max(spaceBelow, spaceAbove)))}px`
-    const w = popup.offsetWidth
-    const h = popup.offsetHeight
-    const below = h <= spaceBelow || spaceBelow >= spaceAbove
-    const x = Math.max(left + 8, Math.min(r.left, left + width - w - 8))
-    const y = Math.max(top + 8, Math.min(below ? r.bottom + 4 : r.top - h - 4, top + height - h - 8))
-    popup.style.left = `${x}px`
-    popup.style.top = `${y}px`
-    popup.style.transformOrigin = `${r.left > x + w / 2 ? 'right' : 'left'} ${below ? 'top' : 'bottom'}`
-  }
-
-  popup.oncancel = e => { e.preventDefault(); close() }
-  popup.onclick = e => { if (e.target === popup) close() }
-  let off: (() => void) | undefined
-  draw()
-  document.body.append(popup)
-  try {
-    popup.showModal()
-    position()
-    at.setAttribute('aria-expanded', 'true')
-    window.addEventListener('resize', position)
-    window.visualViewport?.addEventListener('resize', position)
-    window.visualViewport?.addEventListener('scroll', position)
-    off = nt.ui.onBack?.(close)
-    await new Promise<void>(resolve => { popup.onclose = () => resolve() })
-  } finally {
-    at.setAttribute('aria-expanded', 'false')
-    off?.()
-    window.removeEventListener('resize', position)
-    window.visualViewport?.removeEventListener('resize', position)
-    window.visualViewport?.removeEventListener('scroll', position)
-    popup.remove()
-  }
+  return menu.open(choices, createTag)
 }

@@ -22,7 +22,7 @@ let tagIds: string[] = []
 let picking = false
 
 function displayTags() {
-  renderTags(tagField, catalog.items.filter(t => tagIds.includes(t.id)), id => {
+  renderTags(tagField, catalog, tagIds, id => {
     if (picking || saving || closing) return
     tagIds = tagIds.filter(other => other !== id)
     displayTags()

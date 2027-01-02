@@ -5,6 +5,7 @@
 .tag-dot { flex: none; width: 12px; height: 12px; margin: 0 6px; border-radius: 50%; background: var(--tag); }
 .tag-dot[data-color="default"] { background: none; box-shadow: inset 0 0 0 1.5px var(--nt-outline); }
 .tag-field, .row-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; min-width: 0; }
+.tag-field-line { display: flex; flex: 0 0 100%; flex-wrap: wrap; align-items: center; gap: inherit; min-width: 0; }
 .tag-name, .tag-new { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tag-pill, .tag-add {
   display: inline-flex; gap: 3px; align-items: center; justify-content: center; flex: 0 1 auto; min-width: 0; max-width: 100%;
@@ -40,6 +41,28 @@ button.tag-pill:active { transform: scale(.97); }
 .tag-add:focus-visible { outline: 2px solid var(--nt-primary); outline-offset: -2px; }
 .tag-pill:focus-visible, .tag-remove:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
 
+/* The disclosure button, guide and pills all use the same theme-adjusted tag color. */
+.tag-expand {
+  display: grid; place-items: center; flex: none; position: relative; padding: 0;
+  min-height: 32px; width: 32px; background: transparent; color: var(--tag); touch-action: manipulation;
+}
+.tag-expand::before {
+  content: ''; position: absolute; width: 24px; height: 24px; border-radius: 7px; background: currentColor; opacity: .12;
+}
+.tag-expand nt-icon { display: inline-flex; pointer-events: none; }
+.tag-expand[aria-expanded="true"] nt-icon { transform: rotate(90deg); }
+.tag-expand:focus-visible { outline: 2px solid var(--nt-primary); outline-offset: -2px; }
+@media (hover: hover) { .tag-expand:hover::before { opacity: .2; } }
+.tag-expand:active::before { opacity: .28; }
+.tag-disclosure { display: grid; grid-template-rows: 1fr; min-width: 0; }
+.tag-disclosure[inert] { grid-template-rows: 0fr; visibility: hidden; opacity: 0; }
+.tag-clip { min-height: 0; min-width: 0; overflow: hidden; }
+@media (prefers-reduced-motion: no-preference) {
+  .tag-expand::before { transition: opacity .14s ease-out; }
+  .tag-expand nt-icon { transition: transform .19s cubic-bezier(.2,.75,.25,1); }
+  .tag-disclosure { transition: grid-template-rows .19s cubic-bezier(.2,.75,.25,1), opacity .16s ease-out, visibility .19s; }
+}
+
 /* Anchored popover in the same visual family as the note's ··· menu. */
 .tag-picker {
   position: fixed; inset: auto; display: none; flex-direction: column; margin: 0; padding: 6px;
@@ -62,18 +85,20 @@ button.tag-pill:active { transform: scale(.97); }
   min-height: 0; flex: 1 1 auto; overflow-y: auto; overscroll-behavior: contain;
   padding: 8px 2px 2px; border-top: .5px solid var(--nt-outline-variant);
 }
-.tag-picker-group, .tag-picker-children {
-  display: flex; flex-wrap: wrap; flex: 0 0 100%; min-width: 0; align-items: center; gap: 6px;
+.tag-picker-group {
+  display: grid; grid-template-columns: 32px minmax(0, 1fr); align-items: center; column-gap: 6px;
+  flex: 0 0 100%; min-width: 0;
 }
-.tag-picker-children { padding: 0 0 2px 36px; }
+.tag-picker-option + .tag-picker-group { margin-top: 3px; padding-top: 8px; border-top: .5px solid var(--nt-outline-variant); }
+.tag-picker-group > .tag-picker-option { justify-self: start; }
+.tag-picker-group .tag-disclosure { grid-column: 1 / -1; }
+.tag-picker-children {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px; position: relative; padding: 5px 0 4px 38px;
+}
+.tag-picker-children::before {
+  content: ''; position: absolute; inset: 2px auto 6px 15px; width: 2px; border-radius: 1px; background: var(--tag); opacity: .22;
+}
 .tag-picker-children .tag-picker-option { max-width: 100%; }
-.tag-picker-expand {
-  display: grid; place-items: center; width: 30px; height: 32px; min-height: 0;
-  padding: 0; border-radius: 8px; color: var(--nt-text-variant); background: transparent;
-}
-.tag-picker-expand:focus-visible { outline: 2px solid var(--nt-primary); outline-offset: -2px; }
-.tag-picker-expand:enabled:is(:hover, :active) { background: var(--nt-press); }
-.tag-picker-group > .tag-picker-option { max-width: calc(100% - 36px); }
 .tag-picker-option {
   --accent: var(--tag); flex: none; min-width: calc(26px + 2 * var(--picker-pad));
   min-height: 28px; padding-inline: var(--picker-pad); border-radius: 8px;
@@ -96,10 +121,27 @@ button.tag-pill:active { transform: scale(.97); }
   .tag-picker-option:not([aria-selected="true"]):hover::before { opacity: .19; }
 }
 .tag-picker-empty { width: 100%; margin: 0; padding: 4px 6px 6px; color: var(--nt-text-variant); font-size: 13px; line-height: 1.45; }
-.tag-picker-feedback { margin: 0; padding: 8px 8px 6px; color: var(--nt-error); font-size: 13px; line-height: 1.4; }
-.tag-picker-feedback:not(:empty) { margin-top: 4px; border-top: .5px solid var(--nt-outline-variant); }
+.tag-picker-feedback { margin: 0; color: var(--nt-error); font-size: 13px; line-height: 1.4; }
+.tag-picker-feedback:not(:empty) { margin-top: 4px; padding: 8px 8px 6px; border-top: .5px solid var(--nt-outline-variant); }
 .tag-picker :is(button, input) { -webkit-tap-highlight-color: transparent; }
+.parent-picker { width: min(var(--anchor-width, 360px), calc(100vw - 16px)); }
+.parent-picker .tag-picker-options { display: block; padding: 5px 0 0; }
+.parent-option {
+  display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 6px 10px 6px 6px;
+  background: transparent; border-radius: 9px; text-align: start; color: var(--nt-text); font-size: 14px; font-weight: 400;
+}
+.parent-option .tag-name { max-width: none; flex: 1; }
+.parent-option nt-icon { flex: none; color: var(--nt-primary); }
+.parent-option[aria-selected="true"] { font-weight: 600; }
+.parent-option:is(.active, :active) { background: var(--nt-press); }
+@media (hover: hover) { .parent-option:hover { background: var(--nt-press); } }
+@media (prefers-reduced-motion: no-preference) {
+  .tag-picker[open] { animation: tag-picker-in .16s cubic-bezier(.2,.75,.25,1); }
+  @keyframes tag-picker-in { from { opacity: 0; transform: scale(.97); } }
+  .parent-option { transition: background-color .14s ease-out; }
+}
 @media (pointer: fine) {
+  .parent-option { min-height: 36px; }
   .tag-picker-field { min-height: 38px; }
   .tag-picker-input { height: 34px; font-size: 14px; }
 }

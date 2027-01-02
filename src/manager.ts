@@ -1,6 +1,6 @@
 import { tagGroups, tagIndex, tagName, type Catalog, type Tag } from './tags'
 import type { Notebook } from './notes'
-import { icon, paintTag } from './tag-ui'
+import { icon, paintTag, tagDisclosure } from './tag-ui'
 import './manager.css'
 
 const tr = (zh: string, en: string) => nt.context.language === 'zh' ? zh : en
@@ -39,15 +39,12 @@ export function createTagManager(book: Notebook, refresh: () => Promise<void>) {
     const query = tagName(search.value)
     const counts = tagIndex(items, book.saved.values()).counts
     const content = document.createDocumentFragment()
-    function editRow(tag: Tag) {
+    function editRow(tag: Tag, childCount = 0) {
       const row = document.createElement('button')
       row.className = 'tags-row'
       row.dataset.tag = tag.id
       row.title = tag.name
       row.setAttribute('aria-haspopup', 'dialog')
-      const dot = document.createElement('span')
-      dot.className = 'tag-dot'
-      paintTag(dot, tag.color)
       const label = document.createElement('span')
       label.className = 'tag-name'
       label.textContent = row.title
@@ -55,43 +52,45 @@ export function createTagManager(book: Notebook, refresh: () => Promise<void>) {
       value.className = 'tags-count'
       const n = counts.get(tag.id) ?? 0
       value.textContent = tr(`${n} 篇`, `${n} ${n === 1 ? 'note' : 'notes'}`)
-      row.append(dot, label, value, icon('chevron-right', 18))
+      if (childCount) {
+        const caption = document.createElement('span')
+        caption.className = 'tags-caption'
+        const sub = document.createElement('span')
+        sub.textContent = query ? tr('父标签', 'Parent tag')
+          : tr(`${childCount} 个子标签`, `${childCount} ${childCount === 1 ? 'subtag' : 'subtags'}`)
+        caption.append(label, sub)
+        row.append(caption)
+        value.title = tr('含子标签，按笔记去重', 'Includes subtags, counting each note once')
+      } else {
+        const dot = document.createElement('span')
+        dot.className = 'tag-dot'
+        paintTag(dot, tag.color)
+        row.append(dot, label)
+      }
+      row.append(value, icon('chevron-right', 18))
       row.onclick = () => void open(tr('编辑标签', 'Edit tag'), { id: tag.id })
       return row
     }
     for (const { tag, children } of tagGroups(items, query)) {
-      const row = editRow(tag)
+      const row = editRow(tag, children.length)
       if (!children.length) { content.append(row); continue }
-      row.querySelector('.tags-count')!.setAttribute('title', tr('含子标签，按笔记去重', 'Includes subtags, counting each note once'))
       const group = document.createElement('section')
       group.className = 'tags-group'
+      paintTag(group, tag.color)
       const header = document.createElement('div')
       header.className = 'tags-group-head'
-      const expand = document.createElement('button')
-      expand.className = 'tags-expand'
-      expand.setAttribute('aria-label', tr(`「${tag.name}」的子标签`, `Subtags of ${tag.name}`))
-      expand.append(icon('chevron-right', 16))
       const body = document.createElement('div')
       body.className = 'tags-children'
-      body.append(...children.map(editRow))
+      body.append(...children.map(child => editRow(child)))
       const add = document.createElement('button')
       add.className = 'tags-row tags-add-child'
       add.setAttribute('aria-haspopup', 'dialog')
       add.append(icon('plus', 16), tr('添加子标签', 'Add subtag'))
       add.onclick = () => void open(tr('新建子标签', 'New subtag'), { parentId: tag.id })
       body.append(add)
-      function showChildren(open: boolean) {
-        body.hidden = !open
-        expand.setAttribute('aria-expanded', String(open))
-      }
-      showChildren(!!query || !collapsed.has(tag.id))
-      expand.onclick = () => {
-        if (body.hidden) collapsed.delete(tag.id)
-        else collapsed.add(tag.id)
-        showChildren(!!body.hidden)
-      }
+      const { expand, panel } = tagDisclosure(tag, body, query ? new Set() : collapsed)
       header.append(expand, row)
-      group.append(header, body)
+      group.append(header, panel)
       content.append(group)
     }
     if (!content.childElementCount) {
@@ -109,7 +108,7 @@ export function createTagManager(book: Notebook, refresh: () => Promise<void>) {
 
   function translate() {
     byId('tagHeading').textContent = tr('笔记标签管理', 'Manage note tags')
-    byId('tagScope').textContent = tr('笔记标签仅用于轻记。编辑标签可设置父标签，父标签篇数包含子标签，重复笔记只计一次。', 'Note tags are only used in Light Notes. Edit a tag to set its parent. Parent totals include subtags and count each note once.')
+    byId('tagScope').textContent = tr('笔记标签仅用于轻记。点标签可设置父标签，父标签篇数包含子标签，同一篇只计一次。', 'Note tags are only used in Light Notes. Tap a tag to set its parent. Parent totals include subtags and count each note once.')
     search.placeholder = tr('搜索标签', 'Search tags')
     search.setAttribute('aria-label', search.placeholder)
     byId('createTag').querySelector('span')!.textContent = tr('新建标签', 'New tag')

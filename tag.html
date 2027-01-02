@@ -38,10 +38,11 @@
           <span id="nameLabel"></span>
           <input id="tagName" type="text" autocomplete="off" spellcheck="false" enterkeyhint="done" />
         </label>
-        <label class="tag-parent-field">
+        <button type="button" id="parentTag" aria-haspopup="dialog" aria-expanded="false">
           <span id="parentLabel"></span>
-          <select id="parentTag"><option value=""></option></select>
-        </label>
+          <span id="parentValue"></span>
+          <nt-icon name="chevron-down" size="16" aria-hidden="true"></nt-icon>
+        </button>
         <p id="parentHint" hidden></p>
         <section id="colorField">
           <h2><span id="colorLabel"></span><span class="tag-pill" id="tagSample"><span class="tag-name"></span></span></h2>

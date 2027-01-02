@@ -1,5 +1,5 @@
 import { colors, deleteTags, isCustomColor, nameKey, nameLimit, readCatalog, saveCatalog, tagName, type Catalog, type Color, type Preset, type Tag } from './tags'
-import { icon, paintTag } from './tag-ui'
+import { icon, paintTag, pickParent, tagBadge } from './tag-ui'
 import { parseHex, tones, type Hex } from './color'
 import { colorPicker } from './color-picker'
 
@@ -7,7 +7,7 @@ const tr = (zh: string, en: string) => nt.context.language === 'zh' ? zh : en
 const byId = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T
 const form = byId('tagForm')
 const input = byId<HTMLInputElement>('tagName')
-const parentTag = byId<HTMLSelectElement>('parentTag')
+const parentTag = byId<HTMLButtonElement>('parentTag')
 const remove = byId<HTMLButtonElement>('deleteTag')
 const sample = byId('tagSample')
 const custom = byId('customField')
@@ -95,12 +95,17 @@ function palette() {
   choose(color, false)
 }
 
-function translate() {
+function displayParent(parent?: Tag, childCount = 0) {
+  parentTag.value = parent?.id ?? ''
+  byId('parentValue').replaceChildren(parent ? tagBadge(parent) : childCount ? String(childCount) : tr('无父标签', 'No parent'))
+}
+
+function translate(parent: Tag | undefined, childCount: number) {
   document.documentElement.lang = nt.context.language
   byId('nameLabel').textContent = tr('名称', 'Name')
   input.placeholder = tr('输入标签名称', 'Enter a tag name')
-  byId('parentLabel').textContent = tr('父标签', 'Parent tag')
-  parentTag.options[0].textContent = tr('无父标签', 'No parent')
+  byId('parentLabel').textContent = childCount ? tr('子标签', 'Subtags') : tr('父标签', 'Parent tag')
+  displayParent(parent, childCount)
   byId('parentHint').textContent = tr('已有子标签，不能再设置父标签。', 'A tag with subtags cannot have a parent.')
   byId('colorLabel').textContent = tr('颜色', 'Color')
   byId('cancelTag').textContent = tr('取消', 'Cancel')
@@ -119,7 +124,7 @@ function init(catalog: Catalog) {
   const original = catalog.items.find(t => t.id === args.id)
   const roots = catalog.items.filter(t => !t.parentId && t !== original)
   const parentId = original ? original.parentId : args.parentId
-  const parent = roots.find(t => t.id === parentId)
+  let parent = roots.find(t => t.id === parentId)
   if ((args.id && !original) || (parentId && !parent)) {
     error(tr('标签已变更，请关闭后重新打开。', 'Tags changed. Close and reopen.'))
     return
@@ -128,20 +133,24 @@ function init(catalog: Catalog) {
   input.value = (original?.name ?? args.name ?? '').slice(0, nameLimit)
   remove.hidden = !original
   const childCount = original ? catalog.items.filter(t => t.parentId === original.id).length : 0
+  parentTag.hidden = !childCount && !roots.length
   parentTag.disabled = childCount > 0
   byId('parentHint').hidden = !childCount
-  if (!childCount) for (const tag of roots) parentTag.add(new Option(tag.name, tag.id))
-  parentTag.value = parentId ?? ''
   color = original?.color ?? parent?.color ?? 'default'
-  parentTag.onchange = () => {
-    if (original || chosenColor) return
-    const inherited = roots.find(t => t.id === parentTag.value)?.color ?? 'default'
-    if (isCustomColor(inherited)) picker.start(inherited)
-    choose(inherited, false)
+  parentTag.onclick = async () => {
+    await pickParent(parentTag, roots, tag => {
+      parent = tag
+      displayParent(tag)
+      if (original || chosenColor) return
+      const inherited = tag?.color ?? 'default'
+      if (isCustomColor(inherited)) picker.start(inherited)
+      choose(inherited, false)
+    })
+    parentTag.focus({ preventScroll: true })
   }
   palette()
-  translate()
-  nt.on('context', translate)
+  translate(parent, childCount)
+  nt.on('context', () => translate(parent, childCount))
   form.hidden = false
   if (!original) input.focus()
   else if (matchMedia('(pointer: fine)').matches) {
@@ -184,7 +193,7 @@ function init(catalog: Catalog) {
       return error(tr('该标签已存在。', 'This tag already exists.'))
     }
     const tag: Tag = { id: original?.id ?? nt.id(), name, color }
-    if (parentTag.value) tag.parentId = parentTag.value
+    if (parent) tag.parentId = parent.id
     const items = original ? catalog.items.map(t => t === original ? tag : t) : [...catalog.items, tag]
     void commit({ ...catalog, items })
   }

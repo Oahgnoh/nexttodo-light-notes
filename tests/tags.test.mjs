@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { Notebook, exportEntries, mergedExport, noteMarkdown, ordered, quickNote } from '../src/notes.ts'
-import { cleanTags, colors, deleteTags, emptyCatalog, parseCatalog, saveCatalog, tagGroups, tagIndex, tagName, withTags } from '../src/tags.ts'
+import { cleanTags, colors, deleteTags, emptyCatalog, noteTagSections, parseCatalog, saveCatalog, tagGroups, tagIndex, tagName, withTags } from '../src/tags.ts'
 
 const work = { id: 't1', name: '工作', color: 'blue' }
 const idea = { id: 't2', name: 'Ideas', color: 'teal' }
@@ -85,6 +85,29 @@ test('tag search finds a whole branch by parent and shows only matching children
   assert.deepEqual(tagGroups(hierarchy, ' 安全 '), [{ tag: safety, children: [water, road] }])
   assert.deepEqual(tagGroups(hierarchy, '防'), [{ tag: safety, children: [water] }])
   assert.deepEqual(tagGroups(hierarchy, '其他'), [])
+})
+
+test('note sections separate standalone tags from families without changing the catalog or filter order', () => {
+  const task = { ...spare, parentId: work.id }
+  const trip = { id: 'trip', name: '交通', color: 'green' }
+  const items = [water, safety, task, idea, road, work, trip]
+  const original = structuredClone(items)
+  assert.deepEqual(noteTagSections(items), {
+    independent: [idea, trip],
+    families: [{ tag: safety, children: [water, road] }, { tag: work, children: [task] }],
+  })
+  assert.deepEqual(noteTagSections(items, '交通'), {
+    independent: [trip], families: [{ tag: safety, children: [road] }],
+  })
+  assert.deepEqual(items, original)
+  assert.deepEqual(tagGroups(items).map(g => g.tag), [safety, idea, work, trip])
+})
+
+test('removing the last child moves its parent back into the standalone section', () => {
+  const catalog = { items: hierarchy, removed: [] }
+  const { items } = deleteTags(catalog, new Set(['w', 'r']))
+  assert.deepEqual(noteTagSections(items), { independent: [work, safety], families: [] })
+  assert.deepEqual(noteTagSections([]), { independent: [], families: [] })
 })
 
 test('a parent must be a live root, regardless of catalog order', async () => {

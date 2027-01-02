@@ -114,6 +114,18 @@ export function tagGroups(tags: Tag[], query = '') {
   })
 }
 
+/** Note surfaces partition the full catalog before looking at the current selection.
+ * A parent is still part of a family when none of its children are on this note. */
+export function noteTagSections(tags: Tag[], query = '') {
+  const independent: Tag[] = []
+  const families: { tag: Tag; children: Tag[] }[] = []
+  for (const group of tagGroups(tags, query)) {
+    if (group.children.length) families.push(group)
+    else independent.push(group.tag)
+  }
+  return { independent, families }
+}
+
 export function tagIndex(tags: Tag[], notes: Iterable<Tagged>) {
   const byId = new Map(tags.map(tag => [tag.id, tag]))
   const counts = new Map(tags.map(tag => [tag.id, 0]))

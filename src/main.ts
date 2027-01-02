@@ -178,8 +178,7 @@ function showFilters(index: ReturnType<typeof tagIndex>) {
 function displayNoteTags() {
   const note = book.current
   if (!note) return
-  const tags = book.catalog.items.filter(t => note.tagIds?.includes(t.id))
-  renderTags(noteTags, tags, id => {
+  renderTags(noteTags, book.catalog, note.tagIds ?? [], id => {
     // Reading view: tags open editing just like the title and body do.
     if (!editing) { beginEditing(title); return }
     if (busy || menuOpen) return
